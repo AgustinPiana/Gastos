@@ -1,4 +1,5 @@
 import { ESQUEMA } from "./esquema";
+import { sembrarSiVacia } from "./semilla";
 
 /**
  * Acceso a Postgres con dos motores y el mismo SQL:
@@ -35,5 +36,6 @@ async function conectar(): Promise<Base> {
     b = { query: async (q, p) => (await pg.query(q, p ?? [])).rows as never };
   }
   for (const sentencia of ESQUEMA) await b.query(sentencia);
+  await sembrarSiVacia(b);
   return b;
 }
