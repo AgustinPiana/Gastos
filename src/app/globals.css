@@ -6,7 +6,10 @@
   --tenue: #77716a;
   --linea: #dcd6cc;
   --acento: #b23a1c; /* salsa */
-  --compartido: #3f6a4a;
+  --compartido: #3f6a4a; /* texto */
+  /* series de gráficos (validadas contra --papel: banda, croma, daltonismo, contraste) */
+  --serie-personal: #3a6fc4;
+  --serie-compartido: #2f9a6a;
 }
 
 @theme inline {
@@ -16,6 +19,8 @@
   --color-linea: var(--linea);
   --color-acento: var(--acento);
   --color-compartido: var(--compartido);
+  --color-serie-personal: var(--serie-personal);
+  --color-serie-compartido: var(--serie-compartido);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

@@ -17,11 +17,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <header className="mx-auto flex w-full max-w-6xl items-baseline gap-8 px-6 pt-6 pb-4">
+        <header className="mx-auto flex w-full max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-2 px-6 pt-6 pb-4">
           <Link href="/" className="text-lg font-semibold tracking-tight">Linguini</Link>
           <Navegacion />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-24">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-6 pb-24">{children}</main>
       </body>
     </html>
   );

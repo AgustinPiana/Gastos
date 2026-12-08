@@ -2,13 +2,14 @@
  * Categorías de gasto. Cada una pertenece a un grupo, que reemplaza la "evaluación" manual
  * de la planilla vieja: el dashboard compara fijos, esenciales y gustos mes a mes.
  */
-export type Grupo = "fijos" | "esenciales" | "gustos" | "impuestos";
+export type Grupo = "fijos" | "esenciales" | "gustos" | "impuestos" | "otros";
 
 export const GRUPOS: Record<Grupo, string> = {
   fijos: "Fijos",
   esenciales: "Esenciales",
   gustos: "Gustos",
   impuestos: "Impuestos y comisiones",
+  otros: "Sin categoría",
 };
 
 export const CATEGORIAS = {
@@ -31,7 +32,7 @@ export const CATEGORIAS = {
   "Regalos": "gustos",
   "Viajes": "gustos",
   "Juegos y entretenimiento": "gustos",
-  "Otros": "gustos",
+  "Otros": "otros",
   "Impuestos y comisiones": "impuestos",
 } as const satisfies Record<string, Grupo>;
 
@@ -41,4 +42,4 @@ export const LISTA_CATEGORIAS = Object.keys(CATEGORIAS) as Categoria[];
 
 export const esCategoria = (c: string): c is Categoria => c in CATEGORIAS;
 
-export const grupoDe = (c: string): Grupo => (esCategoria(c) ? CATEGORIAS[c] : "gustos");
+export const grupoDe = (c: string): Grupo => (esCategoria(c) ? CATEGORIAS[c] : "otros");

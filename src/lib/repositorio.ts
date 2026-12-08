@@ -102,3 +102,14 @@ export async function totalesPorMes(): Promise<TotalMes[]> {
     WHERE tipo IN ('gasto', 'reintegro', 'impuesto')
     GROUP BY periodo ORDER BY periodo DESC`);
 }
+
+/** Movimientos de los últimos 13 meses, para el dashboard. */
+export async function movimientosParaAnalisis(): Promise<import("./analisis").FilaAnalisis[]> {
+  const b = await db();
+  return b.query(`
+    SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio,
+      coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria, parte_mia::float8 AS "parteMia"
+    FROM movimientos
+    WHERE periodo >= to_char(now() - interval '13 months', 'YYYY-MM')
+    ORDER BY fecha`);
+}
