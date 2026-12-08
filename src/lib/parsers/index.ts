@@ -1,6 +1,7 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { convertirDolares } from "../cambio";
 import type { ResultadoParser } from "../tipos";
+import { esMacro, parsearMacro } from "./macro";
 import { esMercadoPago, parsearMercadoPago, type OpcionesMercadoPago } from "./mercadopago";
 import { esSantander, parsearSantander } from "./santander";
 
@@ -38,12 +39,16 @@ async function procesarUno(nombre: string, bytes: Uint8Array, opciones: Opciones
       const texto = await textoDePdf(bytes);
       if (esSantander(texto)) return parsearSantander(texto, nombre);
       if (texto.replace(/\s/g, "").length < 50) {
-        return fallido("El PDF es una imagen, sin texto (así vienen los resúmenes de Macro). Todavía no se puede leer.", "macro");
+        return fallido(
+          "El PDF es una imagen, sin texto (así vienen los resúmenes de Macro). Copiá el texto del resumen desde la web de Macro y subilo como .txt.",
+          "macro",
+        );
       }
       return fallido("PDF no reconocido: no es un resumen de Santander ni de Macro.");
     }
     const texto = new TextDecoder("utf-8").decode(bytes);
     if (esMercadoPago(texto)) return parsearMercadoPago(texto, nombre, opciones);
+    if (esMacro(texto)) return parsearMacro(texto, nombre);
     if (texto.startsWith("SOURCE_ID;PAYMENT_METHOD_TYPE")) {
       return fallido('Es el reporte de liquidaciones de Mercado Pago, que no trae a quién pagaste. Bajá el "Resumen de cuenta".');
     }
