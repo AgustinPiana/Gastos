@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { Marco, NavInferior, NavLateral } from "@/components/navegacion";
-import { rolActual } from "@/lib/acceso";
+import { contraseniaCompartida, rolActual } from "@/lib/acceso";
 import { apodoPareja, apodoTitular } from "@/lib/config";
 import "./globals.css";
 
@@ -20,7 +20,7 @@ export const viewport: Viewport = { themeColor: "#0b0e14", colorScheme: "dark" }
 /** La barra lateral depende de quién entró (la cookie): se arma en cada request. */
 async function Lateral() {
   const rol = (await rolActual()) ?? "yo";
-  return <NavLateral rol={rol} nombre={rol === "yo" ? apodoTitular() : apodoPareja()} />;
+  return <NavLateral rol={rol} nombre={rol === "yo" ? apodoTitular() : apodoPareja()} puedeCambiar={contraseniaCompartida()} />;
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,9 +1,9 @@
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DEL_TITULAR } from "@/components/enlaces";
 import { Encabezado } from "@/components/ui";
-import { rolActual } from "@/lib/acceso";
+import { contraseniaCompartida, rolActual } from "@/lib/acceso";
 import { apodoPareja, apodoTitular } from "@/lib/config";
 import { salir } from "../entrar/acciones";
 
@@ -34,6 +34,13 @@ async function Opciones() {
             </Link>
           ))}
         </nav>
+      )}
+      {contraseniaCompartida() && (
+        <Link href="/quien" className="panel flex items-center gap-3 !py-4 hover:bg-superficie-2">
+          <span className="grid size-9 place-items-center rounded-full bg-superficie-2 text-marca"><Users className="size-[18px]" /></span>
+          <span className="flex-1 font-medium">Cambiar de persona</span>
+          <ChevronRight className="size-4 text-tenue" />
+        </Link>
       )}
       <form action={salir} className="panel flex items-center justify-between !py-4">
         <span className="text-sm">

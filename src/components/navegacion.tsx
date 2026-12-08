@@ -21,7 +21,7 @@ export function Logo() {
 }
 
 /** Barra lateral (pantallas grandes). */
-export function NavLateral({ rol, nombre }: { rol: Rol; nombre: string }) {
+export function NavLateral({ rol, nombre, puedeCambiar }: { rol: Rol; nombre: string; puedeCambiar: boolean }) {
   const ruta = usePathname();
   const item = ({ href, texto, Icono }: (typeof PRINCIPALES)[number]) => (
     <Link
@@ -46,7 +46,10 @@ export function NavLateral({ rol, nombre }: { rol: Rol; nombre: string }) {
         </nav>
       )}
       <form action={salir} className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-superficie-2 px-3 py-2.5">
-        <span className="min-w-0 truncate text-sm">{nombre}</span>
+        <span className="min-w-0 truncate text-sm">
+          {nombre}
+          {puedeCambiar && <Link href="/quien" className="block text-xs text-tenue hover:text-marca">Cambiar de persona</Link>}
+        </span>
         <button aria-label="Salir" title="Salir" className="grid size-8 place-items-center rounded-full text-tenue hover:bg-linea hover:text-tinta">
           <LogOut className="size-4" />
         </button>
@@ -83,7 +86,7 @@ export function NavInferior() {
 /** Armazón: barra lateral en pantallas grandes, pestañas abajo en el celular. */
 export function Marco({ lateral, inferior, children }: { lateral: React.ReactNode; inferior: React.ReactNode; children: React.ReactNode }) {
   const ruta = usePathname();
-  if (ruta === "/entrar") return <main className="min-h-full px-4">{children}</main>;
+  if (ruta === "/entrar" || ruta === "/quien") return <main className="min-h-full px-4">{children}</main>;
   return (
     <>
       {lateral}
