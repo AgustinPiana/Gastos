@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Marco } from "@/components/navegacion";
+import { Suspense } from "react";
+import { Marco, NavInferior, NavLateral } from "@/components/navegacion";
+import { rolActual } from "@/lib/acceso";
+import { apodoPareja, apodoTitular } from "@/lib/config";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -14,11 +17,19 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0b0e14", colorScheme: "dark" };
 
+/** La barra lateral depende de quién entró (la cookie): se arma en cada request. */
+async function Lateral() {
+  const rol = (await rolActual()) ?? "yo";
+  return <NavLateral rol={rol} nombre={rol === "yo" ? apodoTitular() : apodoPareja()} />;
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        <Marco>{children}</Marco>
+        <Marco lateral={<Suspense fallback={null}><Lateral /></Suspense>} inferior={<NavInferior />}>
+          {children}
+        </Marco>
       </body>
     </html>
   );

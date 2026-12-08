@@ -1,0 +1,71 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { exigirAcceso } from "@/lib/acceso";
+import { esCategoria } from "@/lib/categorias";
+import { gastoManual, leerMonto, MOTIVOS, plataManual, type Motivo, type Reparto } from "@/lib/manual";
+import { actualizarMovimiento, guardarMovimientos, puedeEditar, quitarManualDe } from "@/lib/repositorio";
+
+export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
+
+const revalidar = () => {
+  for (const r of ["/", "/personales", "/compartido", "/movimientos"]) revalidatePath(r);
+};
+
+const fechaValida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f));
+
+export async function cargarGasto(_: Resultado, form: FormData): Promise<Resultado> {
+  const rol = await exigirAcceso();
+  const fecha = String(form.get("fecha") ?? "");
+  const descripcion = String(form.get("descripcion") ?? "").trim();
+  const monto = leerMonto(String(form.get("monto") ?? ""));
+  const categoria = String(form.get("categoria") ?? "Otros");
+  const reparto = String(form.get("reparto") ?? "mitad") as Reparto;
+
+  if (!fechaValida(fecha)) return { ok: false, error: "Falta la fecha." };
+  if (!descripcion) return { ok: false, error: "Falta qué fue." };
+  if (!(monto > 0)) return { ok: false, error: "El monto tiene que ser un número mayor a cero." };
+  if (!esCategoria(categoria)) return { ok: false, error: "Categoría inválida." };
+  if (!["mitad", "mio", "otro"].includes(reparto)) return { ok: false, error: "Reparto inválido." };
+
+  const m = gastoManual(rol, {
+    fecha, descripcion, monto, categoria, reparto,
+    compartido: form.get("destino") === "compartido",
+    pagoYo: form.get("pago") !== "otro",
+  });
+  await guardarMovimientos([m]);
+  revalidar();
+  return { ok: true, mensaje: `Listo: ${descripcion}${m.destino === "compartido" ? " (compartido)" : ""}.` };
+}
+
+export async function cargarPlata(_: Resultado, form: FormData): Promise<Resultado> {
+  const rol = await exigirAcceso();
+  const fecha = String(form.get("fecha") ?? "");
+  const monto = leerMonto(String(form.get("monto") ?? ""));
+  const motivo = String(form.get("motivo") ?? "transferencia") as Motivo;
+  if (!fechaValida(fecha)) return { ok: false, error: "Falta la fecha." };
+  if (!(monto > 0)) return { ok: false, error: "El monto tiene que ser un número mayor a cero." };
+  if (!(motivo in MOTIVOS)) return { ok: false, error: "Motivo inválido." };
+
+  await guardarMovimientos([plataManual(rol, {
+    fecha, monto, motivo, nota: String(form.get("nota") ?? "").trim().slice(0, 120), diYo: form.get("direccion") !== "recibi",
+  })]);
+  revalidar();
+  return { ok: true, mensaje: `Listo: ${MOTIVOS[motivo].toLowerCase()} anotado.` };
+}
+
+/** Borrar algo cargado a mano (lo importado se corrige, no se borra). */
+export async function quitarCargado(id: string): Promise<void> {
+  const rol = await exigirAcceso();
+  await quitarManualDe(rol, id);
+  revalidar();
+}
+
+/** Cambiar la categoría desde Personales o Compartidos. */
+export async function cambiarCategoria(id: string, categoria: string): Promise<void> {
+  const rol = await exigirAcceso();
+  if (!esCategoria(categoria)) throw new Error("Categoría inválida");
+  if (!(await puedeEditar(rol, id))) throw new Error("Sin acceso");
+  await actualizarMovimiento(id, { categoria });
+  revalidar();
+}

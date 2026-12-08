@@ -1,70 +1,99 @@
 "use client";
 
-import { ArrowLeftRight, HeartHandshake, LayoutGrid, Upload, Wand2 } from "lucide-react";
+import { HeartHandshake, LayoutGrid, LogOut, Menu, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { salir } from "@/app/entrar/acciones";
+import { DEL_TITULAR, PRINCIPALES } from "./enlaces";
+import { MarcaLinguini } from "./logo";
 
-const LINKS = [
-  { href: "/", texto: "Resumen", Icono: LayoutGrid },
-  { href: "/compartido", texto: "Compartido", Icono: HeartHandshake },
-  { href: "/movimientos", texto: "Movimientos", Icono: ArrowLeftRight },
-  { href: "/importar", texto: "Importar", Icono: Upload },
-  { href: "/reglas", texto: "Reglas", Icono: Wand2 },
-];
+type Rol = "yo" | "pareja";
+
+const esActivo = (ruta: string, href: string) => (href === "/" ? ruta === "/" : ruta.startsWith(href));
 
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid size-8 place-items-center rounded-xl bg-marca text-base font-black text-sobre-marca">L</span>
+      <MarcaLinguini className="size-8" />
       <span className="text-lg font-semibold tracking-tight">Linguini</span>
     </Link>
   );
 }
 
-/** Armazón de la app: barra lateral en pantallas grandes, pestañas abajo en el celular. */
-export function Marco({ children }: { children: React.ReactNode }) {
+/** Barra lateral (pantallas grandes). */
+export function NavLateral({ rol, nombre }: { rol: Rol; nombre: string }) {
+  const ruta = usePathname();
+  const item = ({ href, texto, Icono }: (typeof PRINCIPALES)[number]) => (
+    <Link
+      key={href} href={href}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+        esActivo(ruta, href) ? "bg-marca/12 text-marca" : "text-tenue hover:bg-superficie-2 hover:text-tinta"
+      }`}
+    >
+      <Icono className="size-[18px]" strokeWidth={2} />
+      {texto}
+    </Link>
+  );
+  return (
+    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-6 bg-superficie px-4 py-6 lg:flex">
+      <div className="px-2"><Logo /></div>
+      <Link href="/cargar" className="btn w-full !py-2.5"><Plus className="size-4" strokeWidth={2.5} />Cargar</Link>
+      <nav className="flex flex-col gap-1">{PRINCIPALES.map(item)}</nav>
+      {rol === "yo" && (
+        <nav className="flex flex-col gap-1">
+          <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-tenue/70 uppercase">Tus cuentas</p>
+          {DEL_TITULAR.map(item)}
+        </nav>
+      )}
+      <form action={salir} className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-superficie-2 px-3 py-2.5">
+        <span className="min-w-0 truncate text-sm">{nombre}</span>
+        <button aria-label="Salir" title="Salir" className="grid size-8 place-items-center rounded-full text-tenue hover:bg-linea hover:text-tinta">
+          <LogOut className="size-4" />
+        </button>
+      </form>
+    </aside>
+  );
+}
+
+/** Pestañas de abajo (celular), con el botón de cargar en el medio. */
+export function NavInferior() {
+  const ruta = usePathname();
+  const tab = (href: string, texto: string, Icono: typeof LayoutGrid, activo = esActivo(ruta, href)) => (
+    <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium ${activo ? "text-marca" : "text-tenue"}`}>
+      <span className={`grid h-7 w-12 place-items-center rounded-full transition ${activo ? "bg-marca/15" : ""}`}>
+        <Icono className="size-5" strokeWidth={2} />
+      </span>
+      {texto}
+    </Link>
+  );
+  const enMas = ruta === "/mas" || DEL_TITULAR.some((l) => ruta.startsWith(l.href));
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 items-end bg-superficie/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+      {tab("/", "Resumen", LayoutGrid)}
+      {tab("/personales", "Personales", User)}
+      <Link href="/cargar" aria-label="Cargar" className="mx-auto -mt-6 mb-1 grid size-14 place-items-center rounded-full bg-marca text-sobre-marca shadow-lg shadow-marca/25 transition active:scale-95">
+        <Plus className="size-7" strokeWidth={2.5} />
+      </Link>
+      {tab("/compartido", "Compartidos", HeartHandshake)}
+      {tab("/mas", "Más", Menu, enMas)}
+    </nav>
+  );
+}
+
+/** Armazón: barra lateral en pantallas grandes, pestañas abajo en el celular. */
+export function Marco({ lateral, inferior, children }: { lateral: React.ReactNode; inferior: React.ReactNode; children: React.ReactNode }) {
   const ruta = usePathname();
   if (ruta === "/entrar") return <main className="min-h-full px-4">{children}</main>;
-  const activo = (href: string) => (href === "/" ? ruta === "/" : ruta.startsWith(href));
-
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-8 bg-superficie px-4 py-6 lg:flex">
-        <div className="px-2"><Logo /></div>
-        <nav className="flex flex-col gap-1">
-          {LINKS.map(({ href, texto, Icono }) => (
-            <Link
-              key={href} href={href}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                activo(href) ? "bg-marca/12 text-marca" : "text-tenue hover:bg-superficie-2 hover:text-tinta"
-              }`}
-            >
-              <Icono className="size-[18px]" strokeWidth={2} />
-              {texto}
-            </Link>
-          ))}
-        </nav>
-        <p className="mt-auto px-3 text-xs text-tenue">Gastos de la casa</p>
-      </aside>
-
+      {lateral}
       <header className="sticky top-0 z-20 flex items-center bg-papel/85 px-4 py-3 backdrop-blur-md lg:hidden">
         <Logo />
       </header>
-
       <main className="lg:pl-60">
         <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-2 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-16">{children}</div>
       </main>
-
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 bg-superficie/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
-        {LINKS.map(({ href, texto, Icono }) => (
-          <Link key={href} href={href} className={`flex flex-col items-center gap-1 py-1 text-[11px] font-medium ${activo(href) ? "text-marca" : "text-tenue"}`}>
-            <span className={`grid h-7 w-12 place-items-center rounded-full transition ${activo(href) ? "bg-marca/15" : ""}`}>
-              <Icono className="size-5" strokeWidth={2} />
-            </span>
-            {texto}
-          </Link>
-        ))}
-      </nav>
+      {inferior}
     </>
   );
 }

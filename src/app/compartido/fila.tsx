@@ -1,0 +1,68 @@
+"use client";
+
+import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { LISTA_CATEGORIAS } from "@/lib/categorias";
+import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
+
+export interface FilaVista {
+  id: string;
+  fecha: string;
+  descripcion: string;
+  detalle: string;
+  categoria: string | null;
+  /** cuánto mueve la cuenta, desde quien mira: + te deben más, − debés más */
+  efecto: number;
+  total: number;
+  esPlata: boolean;
+  editable: boolean;
+  borrable: boolean;
+}
+
+const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
+
+export function FilaCompartida({ f }: { f: FilaVista }) {
+  const [categoria, setCategoria] = useState(f.categoria ?? "Otros");
+  const [pendiente, empezar] = useTransition();
+  const [quitada, setQuitada] = useState(false);
+  if (quitada) return null;
+  const suma = f.efecto >= 0;
+  const Icono = suma ? ArrowUpRight : ArrowDownLeft;
+
+  return (
+    <li className={`fila-tabla flex items-center gap-3 py-3 ${pendiente ? "opacity-50" : ""}`}>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-full ${f.esPlata ? "bg-serie-personal/15 text-serie-personal" : suma ? "bg-compartido/15 text-compartido" : "bg-acento/15 text-acento"}`}>
+        <Icono className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{f.descripcion}</span>
+        <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-tenue">
+          <span>{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</span>
+          <span>· {f.detalle}</span>
+          {!f.esPlata && (f.editable ? (
+            <select
+              aria-label="Categoría" value={categoria}
+              onChange={(e) => { setCategoria(e.target.value); empezar(() => cambiarCategoria(f.id, e.target.value)); }}
+              className="sel -my-1 !px-1 text-xs text-tenue"
+            >
+              {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          ) : <span>· {categoria}</span>)}
+        </span>
+      </span>
+      <span className="text-right">
+        <span className={`cifra block font-medium ${suma ? "text-compartido" : "text-acento"}`}>{suma ? "+" : "−"}{plata(Math.abs(f.efecto))}</span>
+        {!f.esPlata && <span className="cifra block text-xs text-tenue">de {plata(f.total)}</span>}
+      </span>
+      {f.borrable && (
+        <button
+          aria-label="Borrar" title="Borrar"
+          onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?`)) { setQuitada(true); empezar(() => quitarCargado(f.id)); } }}
+          className="grid size-8 shrink-0 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
+        >
+          <Trash2 className="size-4" />
+        </button>
+      )}
+    </li>
+  );
+}

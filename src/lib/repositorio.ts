@@ -1,3 +1,4 @@
+import type { Rol } from "./acceso";
 import { db } from "./db";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
@@ -9,8 +10,10 @@ export interface MovimientoConfirmado extends Movimiento {
   destino: Destino | null;
   categoria: string | null;
   pagadoPor: "yo" | "pareja";
-  /** Porcentaje que me corresponde: 100 en lo personal, 50 por defecto en lo compartido. */
+  /** Porcentaje que le corresponde al titular: 100 en lo personal, 50 por defecto en lo compartido. */
   parteMia: number;
+  /** De quién es el gasto personal; lo importado es siempre del titular. */
+  de?: Rol;
 }
 
 export type ReglaNueva = Omit<Regla, "id">;
@@ -47,13 +50,13 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
 const COLUMNAS = [
   "id", "fuente", "fecha", "periodo", "descripcion", "comercio", "monto", "moneda", "monto_ars", "tc",
   "tc_estimado", "cuota_actual", "cuota_total", "tipo", "referencia", "archivo", "destino", "categoria",
-  "pagado_por", "parte_mia",
+  "pagado_por", "parte_mia", "de",
 ] as const;
 
 const valores = (m: MovimientoConfirmado) => [
   m.id, m.fuente, m.fecha, m.periodo, m.descripcion, m.comercio, m.monto, m.moneda, m.montoArs,
   m.cambio?.tc ?? null, m.cambio?.estimado ?? false, m.cuota?.actual ?? null, m.cuota?.total ?? null,
-  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia,
+  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo",
 ];
 
 /**
@@ -105,16 +108,22 @@ export async function totalesPorMes(): Promise<TotalMes[]> {
     GROUP BY periodo ORDER BY periodo DESC`);
 }
 
-/** Movimientos de los últimos 13 meses, para el dashboard. */
-export async function movimientosParaAnalisis(): Promise<import("./analisis").FilaAnalisis[]> {
+/**
+ * Movimientos de los últimos 13 meses, para el dashboard de quien mira:
+ * lo suyo más lo compartido, con "parteMia" contada desde su lado.
+ */
+export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("./analisis").FilaAnalisis[]> {
   const b = await db();
   return b.query(`
     SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio,
-      coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria, parte_mia::float8 AS "parteMia"
+      coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
+      (CASE WHEN $1 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia"
     FROM movimientos
     WHERE periodo >= to_char(now() - interval '13 months', 'YYYY-MM')
+      AND (de = $1 OR destino = 'compartido')
+      AND tipo <> 'pago_pareja'
       AND fuente <> 'planilla' -- la planilla vieja solo tiene lo compartido: entra en el saldo, no en el dashboard
-    ORDER BY fecha`);
+    ORDER BY fecha`, [rol]);
 }
 
 // ─── Saldo con tu pareja ────────────────────────────────────────────────────
@@ -192,7 +201,7 @@ export interface MovimientoListado {
 
 export async function listarMovimientos(f: FiltroMovimientos): Promise<MovimientoListado[]> {
   const b = await db();
-  const cond = ["fuente <> 'planilla'"];
+  const cond = ["fuente <> 'planilla'", "(de = 'yo' OR destino = 'compartido')"];
   const params: unknown[] = [];
   if (f.periodo) cond.push(`periodo = $${params.push(f.periodo)}`);
   if (f.texto) {
@@ -212,7 +221,7 @@ export async function listarMovimientos(f: FiltroMovimientos): Promise<Movimient
 export async function periodosCargados(): Promise<string[]> {
   const b = await db();
   const filas = await b.query<{ periodo: string }>(
-    `SELECT DISTINCT periodo FROM movimientos WHERE fuente <> 'planilla' ORDER BY periodo DESC`,
+    `SELECT DISTINCT periodo FROM movimientos WHERE fuente <> 'planilla' AND (de = 'yo' OR destino = 'compartido') ORDER BY periodo DESC`,
   );
   return filas.map((f) => f.periodo);
 }
@@ -286,7 +295,8 @@ export async function contarSinCategoria(): Promise<number> {
   const b = await db();
   const [{ n }] = await b.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM movimientos
-     WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Otros') = 'Otros'`,
+     WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Otros') = 'Otros'
+       AND (de = 'yo' OR destino = 'compartido')`,
   );
   return n;
 }
@@ -295,4 +305,103 @@ export async function comercioYDestino(id: string): Promise<{ comercio: string; 
   const b = await db();
   const [f] = await b.query<{ comercio: string; destino: Destino | null }>(`SELECT comercio, destino FROM movimientos WHERE id = $1`, [id]);
   return f ?? null;
+}
+
+// ─── Vistas por persona ─────────────────────────────────────────────────────
+
+export interface GastoPersonal {
+  id: string;
+  fecha: string;
+  fuente: Fuente;
+  descripcion: string;
+  comercio: string;
+  categoria: string | null;
+  destino: Destino | null;
+  /** lo que te toca: el total en lo personal, tu parte en lo compartido */
+  monto: number;
+  total: number;
+  editable: boolean;
+}
+
+/** Tus gastos de un mes (y, si querés, tu parte de lo compartido). Nunca los personales del otro. */
+export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos: boolean): Promise<GastoPersonal[]> {
+  const b = await db();
+  return b.query(`
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, descripcion, comercio, categoria, destino,
+      (coalesce(monto_ars, 0) * CASE WHEN destino = 'compartido'
+        THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END)::float8 AS monto,
+      coalesce(monto_ars, 0)::float8 AS total,
+      (fuente = 'manual' OR $1 = 'yo') AS editable
+    FROM movimientos
+    WHERE periodo = $2 AND tipo IN ('gasto', 'reintegro', 'impuesto') AND fuente <> 'planilla'
+      AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR ($3 AND destino = 'compartido'))
+    ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos]);
+}
+
+/** Meses con algo para mostrar a esta persona, del más nuevo al más viejo. */
+export async function periodosDe(rol: Rol, alcance: "personal" | "compartido"): Promise<string[]> {
+  const b = await db();
+  const cond = alcance === "personal"
+    ? `de = $1 AND destino IS DISTINCT FROM 'compartido' AND fuente <> 'planilla' AND tipo IN ('gasto', 'reintegro', 'impuesto')`
+    : `(destino = 'compartido' OR tipo = 'pago_pareja') AND $1 = $1`;
+  const filas = await b.query<{ periodo: string }>(`SELECT DISTINCT periodo FROM movimientos WHERE ${cond} ORDER BY periodo DESC`, [rol]);
+  return filas.map((f) => f.periodo);
+}
+
+/** Historial compartido de un mes (incluye la planilla vieja), del más nuevo al más viejo. */
+export async function historialCompartido(periodo: string): Promise<FilaSaldo[]> {
+  const b = await db();
+  return b.query(`
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, tipo, descripcion, categoria, moneda,
+      monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs",
+      pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
+    FROM movimientos
+    WHERE periodo = $1 AND (destino = 'compartido' OR tipo = 'pago_pareja')
+    ORDER BY fecha DESC, id DESC`, [periodo]);
+}
+
+/** Lo cargado a mano lo puede borrar cualquiera de los dos si es compartido, o su dueño si es personal. */
+export async function quitarManualDe(rol: Rol, id: string): Promise<boolean> {
+  const b = await db();
+  const filas = await b.query(
+    `DELETE FROM movimientos WHERE id = $1 AND fuente = 'manual'
+       AND (destino = 'compartido' OR tipo = 'pago_pareja' OR de = $2) RETURNING id`,
+    [id, rol],
+  );
+  return filas.length > 0;
+}
+
+/** ¿Puede esta persona tocar este movimiento? (el titular, todo menos lo personal de su pareja) */
+export async function puedeEditar(rol: Rol, id: string): Promise<boolean> {
+  const b = await db();
+  const [f] = await b.query<{ ok: boolean }>(
+    `SELECT (CASE WHEN $2 = 'yo' THEN (de = 'yo' OR destino = 'compartido')
+                  ELSE fuente = 'manual' AND (de = 'pareja' OR destino = 'compartido') END) AS ok
+     FROM movimientos WHERE id = $1`,
+    [id, rol],
+  );
+  return Boolean(f?.ok);
+}
+
+/**
+ * Gastos importados que ya estaban cargados a mano (mismo monto, hasta 7 días de diferencia):
+ * si cargaron el gasto en la app y después llega el resumen de la tarjeta, no se duplica.
+ */
+export async function yaCargadosAMano(movs: { id: string; fecha: string; montoArs: number | null }[]): Promise<Set<string>> {
+  if (!movs.length) return new Set();
+  const b = await db();
+  const manuales = await b.query<{ fecha: string; monto: number }>(
+    `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, monto_ars::float8 AS monto FROM movimientos
+     WHERE fuente = 'manual' AND tipo = 'gasto' AND de = 'yo' AND fecha >= $1::date - 10`,
+    [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha)],
+  );
+  const dias = (a: string, c: string) => Math.abs(Date.parse(a) - Date.parse(c)) / 86_400_000;
+  const usados = new Set<number>();
+  const res = new Set<string>();
+  for (const m of movs) {
+    if (m.montoArs === null) continue;
+    const i = manuales.findIndex((x, n) => !usados.has(n) && Math.abs(x.monto - m.montoArs!) < 1 && dias(x.fecha, m.fecha) <= 7);
+    if (i >= 0) { usados.add(i); res.add(m.id); }
+  }
+  return res;
 }

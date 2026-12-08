@@ -1,0 +1,77 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
+import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
+
+export interface FilaPersonal {
+  id: string;
+  fecha: string;
+  descripcion: string;
+  medio: string;
+  categoria: string;
+  compartido: boolean;
+  monto: number;
+  total: number;
+  editable: boolean;
+  borrable: boolean;
+}
+
+export const COLOR_GRUPO: Record<Grupo, string> = {
+  fijos: "bg-serie-personal/15 text-serie-personal",
+  esenciales: "bg-serie-compartido/15 text-compartido",
+  gustos: "bg-marca/15 text-marca",
+  impuestos: "bg-acento/15 text-acento",
+  otros: "bg-superficie-2 text-tenue",
+};
+
+const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
+
+export function FilaGasto({ f }: { f: FilaPersonal }) {
+  const [categoria, setCategoria] = useState(f.categoria);
+  const [pendiente, empezar] = useTransition();
+  const [quitada, setQuitada] = useState(false);
+  if (quitada) return null;
+  const grupo = grupoDe(categoria);
+
+  const selector = f.editable ? (
+    <select
+      aria-label="Categoría" value={categoria}
+      onChange={(e) => { setCategoria(e.target.value); empezar(() => cambiarCategoria(f.id, e.target.value)); }}
+      className={`sel -ml-1.5 ${grupo === "otros" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}
+    >
+      {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+    </select>
+  ) : <span>{categoria}</span>;
+
+  return (
+    <tr className={`fila-tabla align-middle ${pendiente ? "opacity-50" : ""}`}>
+      <td className="cifra py-2.5 pr-3 text-xs text-tenue">{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
+      <td className="py-2.5 pr-3">
+        <span className="block font-medium">{f.descripcion}</span>
+        <span className="block text-xs text-tenue">
+          {f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
+          {selector}
+          <span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span>
+        </span>
+      </td>
+      <td className="hidden py-2.5 pr-3 md:table-cell">{selector}</td>
+      <td className="hidden py-2.5 pr-3 md:table-cell"><span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span></td>
+      <td className="cifra py-2.5 text-right font-medium">{plata(f.monto)}</td>
+      <td className="w-9 py-2 text-right">
+        {f.borrable && (
+          <button
+            aria-label="Borrar" title="Borrar"
+            onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?`)) { setQuitada(true); empezar(() => quitarCargado(f.id)); } }}
+            className="grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
+          >
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}

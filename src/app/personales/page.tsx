@@ -1,0 +1,124 @@
+import { Plus } from "lucide-react";
+import { io } from "next/cache";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Encabezado, plata, SelectorMes } from "@/components/ui";
+import { nombreVisible } from "@/lib/analisis";
+import { exigirAcceso } from "@/lib/acceso";
+import { GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
+import { hoyAR } from "@/lib/manual";
+import { gastosPersonales, periodosDe } from "@/lib/repositorio";
+import { NOMBRES_FUENTE } from "@/lib/tipos";
+import { COLOR_GRUPO, FilaGasto } from "./fila";
+
+export const metadata = { title: "Personales · Linguini" };
+
+export default function Personales({ searchParams }: PageProps<"/personales">) {
+  return (
+    <>
+      <Encabezado titulo="Gastos personales" bajada="Todo lo tuyo del mes. Tocá la categoría para cambiarla.">
+        <Link href="/cargar" className="btn"><Plus className="size-4" strokeWidth={2.5} />Cargar gasto</Link>
+      </Encabezado>
+      <Suspense fallback={<p className="text-tenue">Cargando…</p>}>
+        <Tabla searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+const GRUPOS_ORDEN: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+
+async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchParams">) {
+  await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
+  const rol = await exigirAcceso();
+  const sp = await searchParams;
+  const conCompartidos = sp.compartidos === "1";
+  const periodos = await periodosDe(rol, "personal");
+  const actual = hoyAR().slice(0, 7);
+  if (!periodos.includes(actual)) periodos.unshift(actual);
+  periodos.sort().reverse();
+  const periodo = typeof sp.mes === "string" && periodos.includes(sp.mes) ? sp.mes : periodos[0];
+  const filas = await gastosPersonales(rol, periodo, conCompartidos);
+
+  const total = filas.reduce((t, f) => t + f.monto, 0);
+  const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
+  for (const f of filas) porGrupo[grupoDe(f.categoria ?? "Otros")] += f.monto;
+  const url = (p: string, c = conCompartidos) => `/personales?mes=${p}${c ? "&compartidos=1" : ""}`;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SelectorMes periodos={periodos} actual={periodo} href={(p) => url(p)} />
+        <Link
+          href={url(periodo, !conCompartidos)} role="switch" aria-checked={conCompartidos}
+          className="flex items-center gap-2 text-xs font-medium"
+        >
+          <span className={`relative h-5 w-9 rounded-full transition ${conCompartidos ? "bg-marca" : "bg-linea"}`}>
+            <span className={`absolute top-0.5 size-4 rounded-full bg-papel transition-all ${conCompartidos ? "left-[18px]" : "left-0.5"}`} />
+          </span>
+          Sumar tu parte de lo compartido
+        </Link>
+      </div>
+
+      <section className="panel">
+        <p className="text-sm text-tenue">Gastaste</p>
+        <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {GRUPOS_ORDEN.filter((g) => g !== "otros" || porGrupo.otros > 0).map((g) => (
+            <div key={g} className="rounded-xl bg-superficie-2 px-3 py-2.5">
+              <span className={`chip ${COLOR_GRUPO[g]}`}>{GRUPOS[g]}</span>
+              <p className="cifra mt-1.5 font-semibold">{plata(porGrupo[g])}</p>
+              <div className="mt-1.5 h-1 rounded-full bg-linea">
+                <div className="h-full rounded-full bg-tinta/60" style={{ width: `${total > 0 ? (porGrupo[g] / total) * 100 : 0}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel !px-3 sm:!px-6">
+        {filas.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 px-2 py-4">
+            <p className="text-sm text-tenue">No hay gastos tuyos en este mes.</p>
+            <Link href="/cargar" className="btn-sec"><Plus className="size-4" />Cargar el primero</Link>
+          </div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-tenue">
+                <th className="py-2 pr-3 font-medium">Fecha</th>
+                <th className="py-2 pr-3 font-medium">Gasto</th>
+                <th className="hidden py-2 pr-3 font-medium md:table-cell">Categoría</th>
+                <th className="hidden py-2 pr-3 font-medium md:table-cell">Tipo</th>
+                <th className="py-2 text-right font-medium">Monto</th>
+                <th><span className="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <FilaGasto
+                  key={`${f.id}|${f.categoria}`}
+                  f={{
+                    id: f.id, fecha: f.fecha,
+                    descripcion: f.fuente === "manual" ? f.descripcion : nombreVisible(f.comercio) || f.descripcion,
+                    medio: f.fuente === "manual" ? "Cargado a mano" : NOMBRES_FUENTE[f.fuente],
+                    categoria: f.categoria ?? "Otros", compartido: f.destino === "compartido",
+                    monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual",
+                  }}
+                />
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="text-sm">
+                <td colSpan={2} className="pt-3 font-medium md:hidden">Total</td>
+                <td colSpan={4} className="hidden pt-3 font-medium md:table-cell">Total · {filas.length} gastos</td>
+                <td className="cifra pt-3 text-right font-semibold">{plata(total)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

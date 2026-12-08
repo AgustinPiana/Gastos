@@ -1,10 +1,11 @@
-import { ChevronLeft, ChevronRight, Lightbulb, Repeat, Tags, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GraficoCategorias, GraficoMeses } from "@/components/graficos";
 import { ChipVariacion, plata } from "@/components/ui";
-import { armarDashboard, nombreVisible } from "@/lib/analisis";
+import { exigirAcceso } from "@/lib/acceso";
+import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
@@ -33,15 +34,18 @@ export default function Inicio({ searchParams }: PageProps<"/">) {
 async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
   const { mes } = await searchParams;
-  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(), contarSinCategoria()]);
-  const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined);
+  const rol = await exigirAcceso();
+  const titular = rol === "yo";
+  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(rol), titular ? contarSinCategoria() : 0]);
+  // la pareja carga a mano: no hay resúmenes que puedan faltar
+  const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined, titular ? FUENTES_ESPERADAS : []);
 
   if (!d) {
     return (
       <div className="panel mt-6 flex flex-col items-start gap-4 lg:mt-0">
         <h1 className="text-2xl font-semibold">Todavía no hay gastos cargados</h1>
-        <p className="text-sm text-tenue">Subí los resúmenes del mes y Linguini arma el resto.</p>
-        <Link href="/importar" className="btn"><Upload className="size-4" />Importar resúmenes</Link>
+        <p className="text-sm text-tenue">Cargá tus gastos desde el botón + y Linguini arma el resto.</p>
+        <Link href="/cargar" className="btn"><Plus className="size-4" />Cargar un gasto</Link>
       </div>
     );
   }
@@ -61,7 +65,9 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <h1 className="min-w-44 text-center text-xl font-semibold capitalize tracking-tight sm:text-2xl">{nombreMes(d.periodo)}</h1>
           <FlechaMes href={siguiente && `/?mes=${siguiente}`} etiqueta="Mes siguiente"><ChevronRight className="size-5" /></FlechaMes>
         </div>
-        <Link href="/importar" className="btn-sec"><Upload className="size-4" />Importar</Link>
+        {titular
+          ? <Link href="/importar" className="btn-sec"><Upload className="size-4" />Importar</Link>
+          : <Link href="/cargar" className="btn-sec"><Plus className="size-4" />Cargar</Link>}
       </div>
 
       {(d.mes.faltan.length > 0 || sinCategoria > 0) && (
@@ -91,7 +97,7 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Dato color="bg-serie-personal" rotulo="Personal" valor={plata(d.mes.personal)} />
             <Dato color="bg-serie-compartido" rotulo="Tu parte de lo compartido" valor={plata(d.mes.compartidoMio)} extra={`de ${plata(d.mes.compartidoTotal)}`} />
-            <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))} />
+            {d.mes.ahorro !== 0 && <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))} />}
           </dl>
         </section>
 
@@ -194,7 +200,7 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         <section className="panel min-w-0 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Últimos gastos</h2>
-            <Link href="/movimientos" className="text-xs font-medium text-marca hover:underline">Ver todos</Link>
+            <Link href={`/personales?mes=${d.periodo}`} className="text-xs font-medium text-marca hover:underline">Ver todos</Link>
           </div>
           <ul className="text-sm">
             {d.ultimos.map((f, n) => (

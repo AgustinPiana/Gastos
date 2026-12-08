@@ -348,7 +348,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           </td>
         </>
       ) : (
-        <td colSpan={3} className="px-2 py-3 text-xs">{fila.yaCargado ? "Ya estaba cargado" : ""}</td>
+        <td colSpan={3} className="px-2 py-3 text-xs">{fila.cargadoAMano ? "Ya lo cargaron a mano en la app" : fila.yaCargado ? "Ya estaba cargado" : ""}</td>
       )}
     </tr>
   );

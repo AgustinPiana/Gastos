@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { exigirAcceso } from "@/lib/acceso";
+import { exigirTitular } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
 import { opcionesDeLectura } from "@/lib/config";
 import { procesarArchivos } from "@/lib/parsers";
 import { clasificar, type Clasificacion } from "@/lib/reglas";
-import { guardarMovimientos, guardarReglas, idsExistentes, obtenerReglas, quitarPagosManualesRepetidos, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
+import { guardarMovimientos, guardarReglas, idsExistentes, obtenerReglas, quitarPagosManualesRepetidos, yaCargadosAMano, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
 import { TIPOS_QUE_SON_GASTO, type Fuente, type Movimiento } from "@/lib/tipos";
 
 export interface ArchivoLeido {
@@ -22,6 +22,8 @@ export interface FilaPropuesta {
   /** null en lo que no es gasto (transferencias propias, ahorro, ingresos, pagos con la pareja). */
   propuesta: Clasificacion | null;
   yaCargado: boolean;
+  /** No está en la base con ese id, pero lo cargaron a mano en la app (mismo monto y fecha cercana). */
+  cargadoAMano?: boolean;
 }
 
 export interface Lectura {
@@ -31,7 +33,7 @@ export interface Lectura {
 }
 
 export async function leerArchivos(form: FormData): Promise<Lectura> {
-  await exigirAcceso();
+  await exigirTitular();
   const archivos = await Promise.all(
     form.getAll("archivos").filter((f): f is File => f instanceof File && f.size > 0)
       .map(async (f) => ({ nombre: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
@@ -43,7 +45,11 @@ export async function leerArchivos(form: FormData): Promise<Lectura> {
   const movimientos = resultados.flatMap((r) => r.movimientos).filter((m) => !vistos.has(m.id) && vistos.add(m.id));
   const repetidosEnLoSubido = resultados.reduce((s, r) => s + r.movimientos.length, 0) - movimientos.length;
 
-  const [reglas, existentes] = await Promise.all([obtenerReglas(), idsExistentes(movimientos.map((m) => m.id))]);
+  const [reglas, existentes, aMano] = await Promise.all([
+    obtenerReglas(),
+    idsExistentes(movimientos.map((m) => m.id)),
+    yaCargadosAMano(movimientos.filter((m) => m.tipo === "gasto")),
+  ]);
 
   return {
     archivos: resultados.map((r) => ({
@@ -54,7 +60,8 @@ export async function leerArchivos(form: FormData): Promise<Lectura> {
       .map((mov) => ({
         mov,
         propuesta: TIPOS_QUE_SON_GASTO.includes(mov.tipo) ? clasificar(mov, reglas) : null,
-        yaCargado: existentes.has(mov.id),
+        yaCargado: existentes.has(mov.id) || aMano.has(mov.id),
+        cargadoAMano: !existentes.has(mov.id) && aMano.has(mov.id),
       })),
     repetidosEnLoSubido,
   };
@@ -69,7 +76,7 @@ export interface Confirmacion {
 }
 
 export async function confirmarImportacion(movs: MovimientoConfirmado[], reglas: ReglaNueva[]): Promise<Confirmacion> {
-  await exigirAcceso();
+  await exigirTitular();
   for (const m of movs) {
     if (m.destino && m.destino !== "personal" && m.destino !== "compartido") throw new Error(`Destino inválido en ${m.id}`);
     if (m.categoria && !esCategoria(m.categoria)) throw new Error(`Categoría inválida en ${m.id}`);

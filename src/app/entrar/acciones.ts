@@ -2,12 +2,12 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { COOKIE_ACCESO, contraseniaCorrecta, tokenDeAcceso } from "@/lib/acceso";
+import { COOKIE_ACCESO, rolDeContrasenia, tokenDeAcceso } from "@/lib/acceso";
 
 export async function entrar(_: string | null, form: FormData): Promise<string | null> {
-  const intento = String(form.get("contrasenia") ?? "");
-  if (!(await contraseniaCorrecta(intento))) return "Contraseña incorrecta";
-  (await cookies()).set(COOKIE_ACCESO, await tokenDeAcceso(), {
+  const rol = await rolDeContrasenia(String(form.get("contrasenia") ?? ""));
+  if (!rol) return "Contraseña incorrecta";
+  (await cookies()).set(COOKIE_ACCESO, await tokenDeAcceso(rol), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -15,4 +15,9 @@ export async function entrar(_: string | null, form: FormData): Promise<string |
     path: "/",
   });
   redirect("/");
+}
+
+export async function salir(): Promise<void> {
+  (await cookies()).delete(COOKIE_ACCESO);
+  redirect("/entrar");
 }

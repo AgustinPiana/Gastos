@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { exigirAcceso } from "@/lib/acceso";
+import { exigirTitular } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
 import { normalizarComercio } from "@/lib/formato";
 import { actualizarRegla, aplicarReglaAGuardados, guardarReglas, quitarRegla, type ReglaNueva } from "@/lib/repositorio";
@@ -33,7 +33,7 @@ export interface ResultadoRegla {
 
 /** Crea o edita una regla. Con `aplicar`, también corrige los gastos ya guardados que coinciden. */
 export async function guardarRegla(id: number | null, regla: ReglaNueva, aplicar: boolean): Promise<ResultadoRegla> {
-  await exigirAcceso();
+  await exigirTitular();
   const r = validar(regla);
   if (id === null) await guardarReglas([r]);
   else await actualizarRegla(id, r);
@@ -43,7 +43,7 @@ export async function guardarRegla(id: number | null, regla: ReglaNueva, aplicar
 }
 
 export async function eliminarRegla(id: number): Promise<void> {
-  await exigirAcceso();
+  await exigirTitular();
   await quitarRegla(id);
   revalidar(false);
 }

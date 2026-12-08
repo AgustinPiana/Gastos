@@ -1,4 +1,5 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
+import Link from "next/link";
 
 export const plata = (n: number, moneda = "ARS") =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, maximumFractionDigits: moneda === "ARS" ? 0 : 2 }).format(n);
@@ -31,5 +32,28 @@ export function ChipVariacion({ variacion, grande = false }: { variacion: number
       <Icono className={grande ? "size-4" : "size-3.5"} />
       {sube ? "+" : ""}{v} %
     </span>
+  );
+}
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const nombreMes = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
+
+/** "← diciembre 2026 →" entre los meses que tienen datos. `periodos` va del más nuevo al más viejo. */
+export function SelectorMes({ periodos, actual, href }: { periodos: string[]; actual: string; href: (p: string) => string }) {
+  const i = periodos.indexOf(actual);
+  const anterior = periodos[i + 1];
+  const siguiente = i > 0 ? periodos[i - 1] : undefined;
+  const flecha = (p: string | undefined, etiqueta: string, Icono: typeof ChevronLeft) =>
+    p ? (
+      <Link href={href(p)} aria-label={etiqueta} className="grid size-9 place-items-center rounded-full bg-superficie text-tenue hover:bg-superficie-2 hover:text-tinta"><Icono className="size-5" /></Link>
+    ) : (
+      <span className="grid size-9 place-items-center text-tenue/30"><Icono className="size-5" /></span>
+    );
+  return (
+    <div className="flex items-center gap-1">
+      {flecha(anterior, "Mes anterior", ChevronLeft)}
+      <span className="min-w-40 text-center text-lg font-semibold capitalize">{nombreMes(actual)}</span>
+      {flecha(siguiente, "Mes siguiente", ChevronRight)}
+    </div>
   );
 }

@@ -99,7 +99,7 @@ function comparar(actual: number, anteriores: number[]): Comparacion {
   return { actual, promedio: p, variacion: p ? (actual - p) / Math.abs(p) : null };
 }
 
-function resumirMeses(filas: FilaAnalisis[]): Mes[] {
+function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] {
   const porPeriodo = new Map<string, FilaAnalisis[]>();
   for (const f of filas) porPeriodo.set(f.periodo, [...(porPeriodo.get(f.periodo) ?? []), f]);
   return [...porPeriodo.keys()].sort().map((periodo) => {
@@ -118,7 +118,8 @@ function resumirMeses(filas: FilaAnalisis[]): Mes[] {
       compartidoTotal: compartidas.reduce((s, f) => s + f.montoArs, 0),
       tuGasto: personal + compartidoMio,
       porGrupo,
-      faltan: FUENTES_ESPERADAS.filter((x) => !fuentes.has(x)),
+      // si el mes se cargó a mano en la app, no falta nada; si se importó algún resumen, avisa de los otros
+      faltan: [...fuentes].some((x) => esperadas.includes(x)) ? esperadas.filter((x) => !fuentes.has(x)) : [],
       ahorro: del.filter((f) => f.tipo === "ahorro").reduce((s, f) => s + f.montoArs, 0),
     };
   });
@@ -226,8 +227,8 @@ function sugerir(d: Omit<Dashboard, "sugerencias">, filasMes: FilaAnalisis[]): S
   return s.sort((a, b) => b.impacto - a.impacto).slice(0, 5);
 }
 
-export function armarDashboard(filas: FilaAnalisis[], periodoPedido?: string): Dashboard | null {
-  const meses = resumirMeses(filas);
+export function armarDashboard(filas: FilaAnalisis[], periodoPedido?: string, esperadas: Fuente[] = FUENTES_ESPERADAS): Dashboard | null {
+  const meses = resumirMeses(filas, esperadas);
   const periodo = periodoPedido && meses.some((m) => m.periodo === periodoPedido) ? periodoPedido : periodoPorDefecto(meses);
   if (!periodo) return null;
 
