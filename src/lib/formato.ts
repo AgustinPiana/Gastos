@@ -37,9 +37,11 @@ export function normalizarComercio(texto: string): string {
     .toLowerCase()
     .replace(/^(merpago|mercadopago|mp|dlo|pvs|wl)\s*\*\s*/, "")
     .replace(/\*/g, " ")
+    .trim()
     .split(/\s+/)
-    // códigos de operación: tokens con letras y números mezclados, o números largos
-    .filter((t) => t && !(/\d/.test(t) && /[a-z]/.test(t) && t.length >= 6) && !/^\d{5,}$/.test(t))
+    // códigos de operación: tokens con letras y números mezclados, o números largos.
+    // La primera palabra se conserva siempre ("GRUPOGERENCIADOR027" es el nombre del comercio).
+    .filter((t, i) => t && (i === 0 || (!(/\d/.test(t) && /[a-z]/.test(t) && t.length >= 6) && !/^\d{5,}$/.test(t))))
     .join(" ")
     .trim();
 }

@@ -8,9 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "muestras": "tsx --env-file-if-exists=.env.local scripts/probar-muestras.mts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "semilla": "tsx --env-file-if-exists=.env.local scripts/semilla.mts",
+    "cobertura": "tsx --env-file-if-exists=.env.local scripts/cobertura.mts"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@neondatabase/serverless": "^1.2.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

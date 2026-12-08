@@ -43,3 +43,6 @@ next-env.d.ts
 # archivos reales de resúmenes: nunca al repo
 /muestras/
 *.pdf
+
+# base local (PGlite) y reglas con nombres de personas
+/datos/
