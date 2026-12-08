@@ -27,6 +27,9 @@ async function conectar(): Promise<Base> {
     const sql = neon(url);
     b = { query: async (q, p) => (await sql.query(q, p ?? [])) as never };
   } else {
+    if (process.env.VERCEL) {
+      throw new Error("Falta DATABASE_URL: conectá la base de Neon al proyecto en Vercel (Storage → Neon).");
+    }
     const { PGlite } = await import("@electric-sql/pglite");
     const pg = new PGlite(process.env.LINGUINI_PGLITE_DIR ?? "./datos/pglite");
     b = { query: async (q, p) => (await pg.query(q, p ?? [])).rows as never };
