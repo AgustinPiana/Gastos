@@ -93,4 +93,4 @@ export async function exigirTitular(): Promise<void> {
 }
 
 /** Rutas que la pareja no ve: tienen datos de las cuentas del titular. */
-export const SOLO_TITULAR = ["/importar", "/reglas", "/movimientos"];
+export const SOLO_TITULAR = ["/reglas", "/movimientos"];

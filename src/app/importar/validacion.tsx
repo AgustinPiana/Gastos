@@ -48,7 +48,7 @@ function decisionInicial(f: FilaPropuesta): Decision | null {
   };
 }
 
-export function Validacion({ apodo }: { apodo: string }) {
+export function Validacion({ apodo, formatos }: { apodo: string; formatos: string }) {
   const [lectura, setLectura] = useState<Lectura | null>(null);
   const [decisiones, setDecisiones] = useState<Record<string, Decision>>({});
   const [filtro, setFiltro] = useState<Filtro>("revisar");
@@ -166,7 +166,7 @@ export function Validacion({ apodo }: { apodo: string }) {
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-marca/15 text-marca"><Upload className="size-5" /></span>
         <label className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="text-sm font-medium">Resúmenes del mes</span>
-          <span className="text-xs text-tenue">PDF de Santander, .txt de Macro, CSV de Mercado Pago. Podés subir varios juntos.</span>
+          <span className="text-xs text-tenue">{formatos}</span>
           <input
             name="archivos" type="file" multiple required accept=".pdf,.csv,.txt"
             className="mt-1 text-sm text-tenue file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-superficie-2 file:px-4 file:py-2 file:text-sm file:font-medium file:text-tinta hover:file:bg-linea"
@@ -348,7 +348,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           </td>
         </>
       ) : (
-        <td colSpan={3} className="px-2 py-3 text-xs">{fila.cargadoAMano ? "Ya lo cargaron a mano en la app" : fila.yaCargado ? "Ya estaba cargado" : ""}</td>
+        <td colSpan={3} className="px-2 py-3 text-xs">{fila.cargadoAMano ? "Ya lo cargaron a mano en la app" : fila.delOtroResumen ? `Ya entró con el Mercado Pago de ${apodo}` : fila.yaCargado ? "Ya estaba cargado" : ""}</td>
       )}
     </tr>
   );

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { alLadoDelTitular, esDeResumenDe, idSegun } from "./importacion";
 import { gastoManual, plataManual } from "./manual";
 import { calcularSaldo } from "./saldo";
 
@@ -64,7 +65,7 @@ describe("cada uno ve lo suyo (PGlite en memoria)", () => {
     expect((await repo.listarMovimientos({})).some((m) => m.descripcion === "peluqueria")).toBe(false);
   });
 
-  it("permisos: la pareja no toca lo importado del titular ni borra lo personal ajeno", async () => {
+  it("permisos: la pareja no toca lo personal del titular, importado o no", async () => {
     const repo = await import("./repositorio");
     await repo.guardarMovimientos([
       { ...gastoManual("yo", { ...base, descripcion: "importado", compartido: false, pagoYo: true, reparto: "mitad" }), id: "mp:1", fuente: "mercadopago" },
@@ -79,11 +80,62 @@ describe("cada uno ve lo suyo (PGlite en memoria)", () => {
   it("lo cargado a mano no se duplica al importar el resumen", async () => {
     const repo = await import("./repositorio");
     await repo.guardarMovimientos([gastoManual("yo", { ...base, descripcion: "zapatillas", monto: 89999, compartido: false, pagoYo: true, reparto: "mitad" })]);
-    const r = await repo.yaCargadosAMano([
+    const r = await repo.yaCargadosAMano("yo", [
       { id: "santander:1", fecha: "2026-12-14", montoArs: 89999 },
       { id: "santander:2", fecha: "2026-12-14", montoArs: 89999 }, // el segundo igual no: ya se usó
       { id: "santander:3", fecha: "2026-12-30", montoArs: 1000 },
     ]);
     expect([...r]).toEqual(["santander:1"]);
+  });
+
+  it("un compartido que cargó uno a mano se reconoce en el resumen de quien lo pagó", async () => {
+    const repo = await import("./repositorio");
+    // Agus anota que Ailu pagó la cena, mitad cada uno
+    await repo.guardarMovimientos([gastoManual("yo", { ...base, fecha: "2026-11-05", descripcion: "cena", monto: 31000, compartido: true, pagoYo: false, reparto: "mitad" })]);
+    const mov = [{ id: "p:mp:900", fecha: "2026-11-06", montoArs: 31000 }];
+    expect([...(await repo.yaCargadosAMano("pareja", mov))]).toEqual(["p:mp:900"]);
+    expect([...(await repo.yaCargadosAMano("yo", mov))]).toEqual([]); // no la pagó él
+  });
+
+  it("una transferencia entre los dos entra una sola vez aunque suban los dos Mercado Pago", async () => {
+    const repo = await import("./repositorio");
+    // Agus le manda 20.000 a Ailu y lo importa desde su Mercado Pago
+    await repo.guardarMovimientos([{
+      ...plataManual("yo", { fecha: "2026-11-20", monto: 20000, motivo: "transferencia", nota: "", diYo: true }),
+      id: "mp:555", fuente: "mercadopago",
+    }]);
+    // en el de Ailu la misma operación es un ingreso: monto -20.000 desde su lado
+    const suya = alLadoDelTitular("pareja", {
+      ...plataManual("yo", { fecha: "2026-11-20", monto: 20000, motivo: "transferencia", nota: "", diYo: true }),
+      id: idSegun("pareja", "mp:555"), fuente: "mercadopago", monto: -20000, montoArs: -20000,
+    });
+    expect(suya.montoArs).toBe(20000);
+    expect([...(await repo.transferenciasDelOtroResumen("pareja", [suya]))]).toEqual(["p:mp:555"]);
+    // y al revés: lo que ya subió ella no lo vuelve a sumar él
+    expect([...(await repo.transferenciasDelOtroResumen("yo", [{ id: "mp:556", fecha: "2026-11-21", montoArs: 20000 }]))]).toEqual([]);
+  });
+});
+
+describe("importación desde el lado de la pareja", () => {
+  const imp = { id: "p:mp:1", fuente: "mercadopago" as const };
+  it("su gasto personal queda como de ella", () => {
+    const m = alLadoDelTitular("pareja", { ...gastoManual("yo", { ...base, compartido: false, pagoYo: true, reparto: "mitad" }), ...imp });
+    expect(m).toMatchObject({ de: "pareja", pagadoPor: "pareja", destino: "personal" });
+  });
+  it("compartido: lo pagó ella y la parte se da vuelta", () => {
+    const mitad = alLadoDelTitular("pareja", { ...gastoManual("yo", { ...base, compartido: true, pagoYo: false, reparto: "mitad" }), ...imp, parteMia: 50 });
+    const todoDeAgus = alLadoDelTitular("pareja", { ...mitad, pagadoPor: "yo", parteMia: 0 });
+    expect(mitad).toMatchObject({ pagadoPor: "pareja", parteMia: 50, de: "pareja" });
+    expect(todoDeAgus.parteMia).toBe(100);
+    expect(calcularSaldo([{ ...todoDeAgus, montoArs: 1000, pagadoPor: "pareja", tipo: "gasto" } as never]).ars).toBe(-1000);
+  });
+  it("lo que ella le manda a él: el titular recibe (negativo)", () => {
+    const m = alLadoDelTitular("pareja", { ...plataManual("yo", { fecha: base.fecha, monto: 3000, motivo: "transferencia", nota: "", diYo: true }), ...imp });
+    expect(m).toMatchObject({ montoArs: -3000, monto: -3000, pagadoPor: "pareja" });
+  });
+  it("cada uno solo guarda ids de su propio resumen", () => {
+    expect(esDeResumenDe("pareja", idSegun("pareja", "mp:9"))).toBe(true);
+    expect(esDeResumenDe("yo", idSegun("pareja", "mp:9"))).toBe(false);
+    expect(esDeResumenDe("yo", "mp:9")).toBe(true);
   });
 });

@@ -41,7 +41,7 @@ function vista(f: FilaSaldo, rol: Rol, otro: string): FilaVista {
     efecto: signo * aporte(f),
     total: Math.abs(f.montoArs),
     esPlata,
-    editable: rol === "yo" || f.fuente === "manual",
+    editable: true,
     borrable: f.fuente === "manual",
   };
 }

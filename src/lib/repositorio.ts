@@ -331,7 +331,7 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
       (coalesce(monto_ars, 0) * CASE WHEN destino = 'compartido'
         THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END)::float8 AS monto,
       coalesce(monto_ars, 0)::float8 AS total,
-      (fuente = 'manual' OR $1 = 'yo') AS editable
+      TRUE AS editable
     FROM movimientos
     WHERE periodo = $2 AND tipo IN ('gasto', 'reintegro', 'impuesto') AND fuente <> 'planilla'
       AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR ($3 AND destino = 'compartido'))
@@ -371,12 +371,11 @@ export async function quitarManualDe(rol: Rol, id: string): Promise<boolean> {
   return filas.length > 0;
 }
 
-/** ¿Puede esta persona tocar este movimiento? (el titular, todo menos lo personal de su pareja) */
+/** ¿Puede esta persona tocar este movimiento? Lo suyo y lo compartido, nunca lo personal del otro. */
 export async function puedeEditar(rol: Rol, id: string): Promise<boolean> {
   const b = await db();
   const [f] = await b.query<{ ok: boolean }>(
-    `SELECT (CASE WHEN $2 = 'yo' THEN (de = 'yo' OR destino = 'compartido')
-                  ELSE fuente = 'manual' AND (de = 'pareja' OR destino = 'compartido') END) AS ok
+    `SELECT (de = $2 OR destino = 'compartido') AS ok
      FROM movimientos WHERE id = $1`,
     [id, rol],
   );
@@ -386,21 +385,45 @@ export async function puedeEditar(rol: Rol, id: string): Promise<boolean> {
 /**
  * Gastos importados que ya estaban cargados a mano (mismo monto, hasta 7 días de diferencia):
  * si cargaron el gasto en la app y después llega el resumen de la tarjeta, no se duplica.
+ * Cuenta lo personal de quien sube y lo compartido que pagó esa persona, lo haya cargado quien lo haya cargado.
  */
-export async function yaCargadosAMano(movs: { id: string; fecha: string; montoArs: number | null }[]): Promise<Set<string>> {
+export async function yaCargadosAMano(rol: Rol, movs: { id: string; fecha: string; montoArs: number | null }[]): Promise<Set<string>> {
   if (!movs.length) return new Set();
   const b = await db();
   const manuales = await b.query<{ fecha: string; monto: number }>(
     `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, monto_ars::float8 AS monto FROM movimientos
-     WHERE fuente = 'manual' AND tipo = 'gasto' AND de = 'yo' AND fecha >= $1::date - 10`,
-    [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha)],
+     WHERE fuente = 'manual' AND tipo = 'gasto' AND fecha >= $1::date - 10
+       AND ((destino = 'compartido' AND pagado_por = $2) OR (destino IS DISTINCT FROM 'compartido' AND de = $2))`,
+    [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha), rol],
   );
-  const dias = (a: string, c: string) => Math.abs(Date.parse(a) - Date.parse(c)) / 86_400_000;
+  return emparejar(movs, manuales, 7);
+}
+
+/**
+ * Una transferencia entre ustedes aparece en el Mercado Pago de los dos. Si ya entró por el resumen
+ * del otro (mismo monto contado desde el titular, hasta 3 días), no se vuelve a guardar.
+ * `movs` va con el signo del titular (ver alLadoDelTitular).
+ */
+export async function transferenciasDelOtroResumen(rol: Rol, movs: { id: string; fecha: string; montoArs: number | null }[]): Promise<Set<string>> {
+  if (!movs.length) return new Set();
+  const b = await db();
+  const otras = await b.query<{ fecha: string; monto: number }>(
+    `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, monto_ars::float8 AS monto FROM movimientos
+     WHERE tipo = 'pago_pareja' AND fuente NOT IN ('manual', 'planilla') AND fecha >= $1::date - 5
+       AND (id LIKE 'p:%') = ($2 = 'yo')`,
+    [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha), rol],
+  );
+  return emparejar(movs, otras, 3);
+}
+
+/** Cada movimiento nuevo se empareja con a lo sumo uno guardado (mismo monto ±1, fechas cercanas). */
+function emparejar(movs: { id: string; fecha: string; montoArs: number | null }[], guardados: { fecha: string; monto: number }[], dias: number): Set<string> {
+  const distancia = (a: string, c: string) => Math.abs(Date.parse(a) - Date.parse(c)) / 86_400_000;
   const usados = new Set<number>();
   const res = new Set<string>();
   for (const m of movs) {
     if (m.montoArs === null) continue;
-    const i = manuales.findIndex((x, n) => !usados.has(n) && Math.abs(x.monto - m.montoArs!) < 1 && dias(x.fecha, m.fecha) <= 7);
+    const i = guardados.findIndex((x, n) => !usados.has(n) && Math.abs(x.monto - m.montoArs!) < 1 && distancia(x.fecha, m.fecha) <= dias);
     if (i >= 0) { usados.add(i); res.add(m.id); }
   }
   return res;
