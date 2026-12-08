@@ -19,7 +19,7 @@ if (!titulares.length) console.warn("Ojo: falta LINGUINI_TITULARES en .env.local
 
 const resultados = await procesarArchivos(
   archivos.map((f) => ({ nombre: f, bytes: new Uint8Array(readFileSync(f)) })),
-  { titulares },
+  { titulares, pareja: (process.env.LINGUINI_PAREJA ?? "").split(",").map((s) => s.trim()).filter(Boolean) },
 );
 
 for (const r of resultados) {

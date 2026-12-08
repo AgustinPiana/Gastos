@@ -18,7 +18,7 @@ RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANC
 10-11-2026;Devolución de dinero Compra de dólar MEP;109;126,31;89.710,31`;
 
 describe("parser Mercado Pago", () => {
-  const r = parsearMercadoPago(csv, "mp.csv", { titulares: ["Fulano de Tal"] });
+  const r = parsearMercadoPago(csv, "mp.csv", { titulares: ["Fulano de Tal"], pareja: ["Amiga Ejemplo"] });
   const por = (ref: string) => r.movimientos.find((m) => m.referencia === ref)!;
 
   it("reconoce el archivo y cuadra saldos", () => {
@@ -34,7 +34,7 @@ describe("parser Mercado Pago", () => {
     expect(por("103").comercio).toBe("almacen ejemplo");
     expect(por("104").comercio).toBe("edesur");
     expect(por("105").tipo).toBe("transferencia_propia"); // ignora mayúsculas
-    expect(por("106")).toMatchObject({ tipo: "gasto", comercio: "amiga ejemplo" });
+    expect(por("106")).toMatchObject({ tipo: "pago_pareja", comercio: "amiga ejemplo" });
     expect(por("107")).toMatchObject({ tipo: "ingreso", monto: -200000 });
     expect(por("108").tipo).toBe("ahorro");
   });

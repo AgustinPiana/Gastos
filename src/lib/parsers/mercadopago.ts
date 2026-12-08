@@ -23,6 +23,8 @@ export function esMercadoPago(texto: string): boolean {
 export interface OpcionesMercadoPago {
   /** Nombres de titular tal como aparecen en las transferencias a cuentas propias. */
   titulares: string[];
+  /** Nombres de la pareja: las transferencias con ella saldan lo compartido. */
+  pareja?: string[];
 }
 
 /** Reglas de lectura de TRANSACTION_TYPE, en orden. La primera que coincide gana. */
@@ -48,6 +50,7 @@ export function parsearMercadoPago(texto: string, archivo: string, opciones: Opc
   const advertencias: string[] = [];
   const controles: string[] = [];
   const titulares = opciones.titulares.map(sinAcentos);
+  const pareja = (opciones.pareja ?? []).map(sinAcentos);
 
   const iSaldos = lineas.findIndex((l) => l.startsWith("INITIAL_BALANCE"));
   const [saldoInicial, , , saldoFinal] = iSaldos >= 0 ? lineas[iSaldos + 1].split(";").map(parseMontoAR) : [];
@@ -89,6 +92,7 @@ export function parsearMercadoPago(texto: string, archivo: string, opciones: Opc
     const contraparte = descripcion.replace(PREFIJOS, "");
     if ((tipo === "gasto" || tipo === "ingreso") && /^Transferencia/i.test(descripcion)) {
       if (titulares.some((t) => sinAcentos(contraparte) === t)) tipo = "transferencia_propia";
+      else if (pareja.some((t) => sinAcentos(contraparte) === t)) tipo = "pago_pareja";
     }
 
     const fecha = parseFechaAR(fechaTxt);

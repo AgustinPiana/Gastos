@@ -9,6 +9,7 @@ export type TipoMovimiento =
   | "reintegro" // devolución: monto negativo
   | "impuesto" // sellos, percepciones, intereses, IVA del resumen
   | "transferencia_propia" // entre mis cuentas, incluye el pago de tarjetas
+  | "pago_pareja" // transferencias con la pareja: saldan lo compartido, no son gasto
   | "ingreso" // rendimientos, transferencias recibidas, ingresos de dinero
   | "ahorro"; // reservas y compra/venta de dólares
 
