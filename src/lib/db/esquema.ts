@@ -46,4 +46,6 @@ export const ESQUEMA = [
   `UPDATE reglas SET categoria = 'Gatos' WHERE categoria = 'Mascota'`,
   // 2026-12: dos usuarios. "de" dice de quién es un gasto personal (lo compartido es de los dos)
   `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS de text NOT NULL DEFAULT 'yo'`,
+  // 2026-12: nombre propio para un gasto ("EBANX S.A." → "Shein"); la descripción original no se toca
+  `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS nota text`,
 ];

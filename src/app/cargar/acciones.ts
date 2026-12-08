@@ -69,3 +69,11 @@ export async function cambiarCategoria(id: string, categoria: string): Promise<v
   await actualizarMovimiento(id, { categoria });
   revalidar();
 }
+
+/** Ponerle nombre propio a un gasto (por ejemplo, qué era ese "EBANX S.A."). Vacío vuelve al original. */
+export async function renombrar(id: string, nota: string): Promise<void> {
+  const rol = await exigirAcceso();
+  if (!(await puedeEditar(rol, id))) throw new Error("Sin acceso");
+  await actualizarMovimiento(id, { nota: nota.slice(0, 60) });
+  revalidar();
+}

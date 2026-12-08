@@ -2,9 +2,12 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Filtros } from "@/components/filtros";
 import { plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso, type Rol } from "@/lib/acceso";
+import { LISTA_CATEGORIAS } from "@/lib/categorias";
 import { apodoDelOtro } from "@/lib/config";
+import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { filasDeSaldo, hayPlanilla, historialCompartido, periodosDe } from "@/lib/repositorio";
 import { aporte, calcularSaldo, type FilaSaldo } from "@/lib/saldo";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
@@ -33,10 +36,12 @@ function vista(f: FilaSaldo, rol: Rol, otro: string): FilaVista {
   return {
     id: f.id,
     fecha: f.fecha,
-    descripcion: f.descripcion,
+    descripcion: nombreDeGasto(f),
+    original: nombreDeGasto({ ...f, nota: null }),
     detalle: esPlata
       ? emisor === rol ? `le pasaste a ${otro}` : `${otro} te pasó`
-      : `${f.pagadoPor === rol ? "pagaste vos" : `pagó ${otro}`} · ${reparto}${f.fuente === "manual" ? "" : ` · ${NOMBRES_FUENTE[f.fuente]}`}`,
+      : `${f.pagadoPor === rol ? "pagaste vos" : `pagó ${otro}`} · ${reparto}${f.fuente === "manual" ? "" : ` · ${NOMBRES_FUENTE[f.fuente]}`}`
+        + (esIntermediario(f.descripcion) && f.referencia ? ` · op. ${f.referencia}` : ""),
     categoria: f.categoria,
     efecto: signo * aporte(f),
     total: Math.abs(f.montoArs),
@@ -50,12 +55,30 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
   await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
   const rol = await exigirAcceso();
   const otro = apodoDelOtro(rol);
-  const { mes } = await searchParams;
+  const { mes, q, cat, pago, clase } = await searchParams;
+  const texto = typeof q === "string" ? q : "";
+  const categoria = typeof cat === "string" && (LISTA_CATEGORIAS as readonly string[]).includes(cat) ? cat : "";
+  const quien = pago === "yo" || pago === "otro" ? pago : "";
+  const tipo = clase === "gastos" || clase === "plata" ? clase : "";
   const [s, conPlanilla, periodos] = await Promise.all([filasDeSaldo().then(calcularSaldo), hayPlanilla(), periodosDe(rol, "compartido")]);
   const periodo = typeof mes === "string" && periodos.includes(mes) ? mes : periodos[0];
   // misma regla que el saldo: hasta el corte vale la planilla vieja; después, lo de la app
   const historial = (periodo ? await historialCompartido(periodo) : [])
-    .filter((f) => f.fuente === "planilla" || !s.corte || f.fecha > s.corte);
+    .filter((f) => f.fuente === "planilla" || !s.corte || f.fecha > s.corte)
+    .filter((f) => {
+      const esPlata = f.tipo === "pago_pareja";
+      const pagoQuien = esPlata ? (f.monto > 0 ? "yo" : "pareja") : f.pagadoPor;
+      return coincide(texto, nombreDeGasto(f), f.descripcion, f.nota, f.referencia)
+        && (!categoria || (!esPlata && (f.categoria ?? "Otros") === categoria))
+        && (!quien || (pagoQuien === rol) === (quien === "yo"))
+        && (!tipo || esPlata === (tipo === "plata"));
+    });
+  const filtrando = Boolean(texto || categoria || quien || tipo);
+  const conFiltros = (p: string) => {
+    const u = new URLSearchParams({ mes: p });
+    for (const [k, v] of [["q", texto], ["cat", categoria], ["pago", quien], ["clase", tipo]]) if (v) u.set(k, v);
+    return `/compartido?${u}`;
+  };
 
   // el saldo se guarda desde el titular: positivo = la pareja le debe
   // se redondea el valor absoluto: los dos ven la misma cifra, con el signo de cada lado
@@ -94,8 +117,21 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
       <section className="panel">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold">Historial</h2>
-          {periodo && <SelectorMes periodos={periodos} actual={periodo} href={(p) => `/compartido?mes=${p}`} />}
+          {periodo && <SelectorMes periodos={periodos} actual={periodo} href={conFiltros} />}
         </div>
+        {periodo && (
+          <div className="mb-4">
+            <Filtros
+              key={`${texto}|${categoria}|${quien}|${tipo}|${periodo}`}
+              accion="/compartido" fijos={{ mes: periodo }} texto={texto}
+              filtros={[
+                { nombre: "clase", todas: "Gastos y plata", actual: tipo, opciones: [{ valor: "gastos", texto: "Solo gastos" }, { valor: "plata", texto: `Plata entre ustedes` }] },
+                { nombre: "pago", todas: "Pagó cualquiera", actual: quien, opciones: [{ valor: "yo", texto: "Pagaste vos" }, { valor: "otro", texto: `Pagó ${otro}` }] },
+                { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: LISTA_CATEGORIAS.map((c) => ({ valor: c, texto: c })) },
+              ]}
+            />
+          </div>
+        )}
         {periodo && gastos.length > 0 && (
           <dl className="mb-4 grid grid-cols-3 gap-2 text-sm">
             <Dato rotulo="Gastaron juntos" valor={plata(totalMes)} />
@@ -104,7 +140,7 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
           </dl>
         )}
         {historial.length === 0 ? (
-          <p className="py-6 text-sm text-tenue">Nada cargado todavía. Empezá con «Gasto compartido».</p>
+          <p className="py-6 text-sm text-tenue">{filtrando ? "Nada con esos filtros en este mes." : "Nada cargado todavía. Empezá con «Gasto compartido»."}</p>
         ) : (
           <ul className="text-sm">
             {historial.map((f) => <FilaCompartida key={f.id} f={vista(f, rol, otro)} />)}

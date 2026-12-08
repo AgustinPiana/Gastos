@@ -16,6 +16,10 @@ export interface FilaSaldo {
   fuente: Fuente;
   tipo: TipoMovimiento;
   descripcion: string;
+  /** solo en el historial */
+  comercio?: string;
+  nota?: string | null;
+  referencia?: string | null;
   categoria: string | null;
   moneda: Moneda;
   monto: number;

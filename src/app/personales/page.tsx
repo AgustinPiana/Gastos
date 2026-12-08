@@ -2,11 +2,12 @@ import { Plus } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Filtros } from "@/components/filtros";
 import { Encabezado, plata, SelectorMes } from "@/components/ui";
-import { nombreVisible } from "@/lib/analisis";
 import { exigirAcceso } from "@/lib/acceso";
-import { GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
+import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
 import { hoyAR } from "@/lib/manual";
+import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { gastosPersonales, periodosDe } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 import { COLOR_GRUPO, FilaGasto } from "./fila";
@@ -38,12 +39,27 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
   if (!periodos.includes(actual)) periodos.unshift(actual);
   periodos.sort().reverse();
   const periodo = typeof sp.mes === "string" && periodos.includes(sp.mes) ? sp.mes : periodos[0];
-  const filas = await gastosPersonales(rol, periodo, conCompartidos);
+  const texto = typeof sp.q === "string" ? sp.q : "";
+  const categoria = typeof sp.cat === "string" && (LISTA_CATEGORIAS as readonly string[]).includes(sp.cat) ? sp.cat : "";
+  const tipo = sp.tipo === "personal" || sp.tipo === "compartido" ? sp.tipo : "";
+  const filas = (await gastosPersonales(rol, periodo, conCompartidos)).filter((f) =>
+    coincide(texto, nombreDeGasto(f), f.descripcion, f.nota, f.referencia)
+    && (!categoria || (f.categoria ?? "Otros") === categoria)
+    && (!tipo || (f.destino === "compartido") === (tipo === "compartido")));
+  const filtrando = Boolean(texto || categoria || tipo);
 
   const total = filas.reduce((t, f) => t + f.monto, 0);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
   for (const f of filas) porGrupo[grupoDe(f.categoria ?? "Otros")] += f.monto;
-  const url = (p: string, c = conCompartidos) => `/personales?mes=${p}${c ? "&compartidos=1" : ""}`;
+  const url = (p: string, c = conCompartidos) => {
+    const q = new URLSearchParams({ mes: p });
+    if (c) q.set("compartidos", "1");
+    if (texto) q.set("q", texto);
+    if (categoria) q.set("cat", categoria);
+    if (tipo && c) q.set("tipo", tipo);
+    return `/personales?${q}`;
+  };
+  const fijos: Record<string, string> = conCompartidos ? { mes: periodo, compartidos: "1" } : { mes: periodo };
 
   return (
     <div className="space-y-4">
@@ -60,8 +76,20 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
         </Link>
       </div>
 
+      <Filtros
+        key={`${texto}|${categoria}|${tipo}|${periodo}|${conCompartidos}`}
+        accion="/personales" fijos={fijos} texto={texto}
+        filtros={[
+          { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: LISTA_CATEGORIAS.map((c) => ({ valor: c, texto: c })) },
+          ...(conCompartidos ? [{
+            nombre: "tipo", todas: "Personal y compartido", actual: tipo,
+            opciones: [{ valor: "personal", texto: "Solo personal" }, { valor: "compartido", texto: "Solo compartido" }],
+          }] : []),
+        ]}
+      />
+
       <section className="panel">
-        <p className="text-sm text-tenue">Gastaste</p>
+        <p className="text-sm text-tenue">{filtrando ? "Gastaste en lo filtrado" : "Gastaste"}</p>
         <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GRUPOS_ORDEN.filter((g) => g !== "otros" || porGrupo.otros > 0).map((g) => (
@@ -79,8 +107,14 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
       <section className="panel !px-3 sm:!px-6">
         {filas.length === 0 ? (
           <div className="flex flex-col items-start gap-3 px-2 py-4">
-            <p className="text-sm text-tenue">No hay gastos tuyos en este mes.</p>
-            <Link href="/cargar" className="btn-sec"><Plus className="size-4" />Cargar el primero</Link>
+            {filtrando ? (
+              <p className="text-sm text-tenue">Nada con esos filtros en este mes.</p>
+            ) : (
+              <>
+                <p className="text-sm text-tenue">No hay gastos tuyos en este mes.</p>
+                <Link href="/cargar" className="btn-sec"><Plus className="size-4" />Cargar el primero</Link>
+              </>
+            )}
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -100,8 +134,13 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                   key={`${f.id}|${f.categoria}`}
                   f={{
                     id: f.id, fecha: f.fecha,
-                    descripcion: f.fuente === "manual" ? f.descripcion : nombreVisible(f.comercio) || f.descripcion,
-                    medio: f.fuente === "manual" ? "Cargado a mano" : NOMBRES_FUENTE[f.fuente],
+                    descripcion: nombreDeGasto(f),
+                    original: nombreDeGasto({ ...f, nota: null }),
+                    medio: [
+                      f.fuente === "manual" ? "Cargado a mano" : NOMBRES_FUENTE[f.fuente],
+                      f.nota && f.nota !== f.descripcion ? f.descripcion : null,
+                      esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
+                    ].filter(Boolean).join(" · "),
                     categoria: f.categoria ?? "Otros", compartido: f.destino === "compartido",
                     monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual",
                   }}

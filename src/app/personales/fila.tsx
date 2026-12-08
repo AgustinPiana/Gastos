@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
+import { NombreEditable } from "@/components/nombre-editable";
 import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
 import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
 
@@ -9,6 +10,8 @@ export interface FilaPersonal {
   id: string;
   fecha: string;
   descripcion: string;
+  /** lo que dice el resumen, para volver atrás si le borran el nombre */
+  original: string;
   medio: string;
   categoria: string;
   compartido: boolean;
@@ -49,7 +52,7 @@ export function FilaGasto({ f }: { f: FilaPersonal }) {
     <tr className={`fila-tabla align-middle ${pendiente ? "opacity-50" : ""}`}>
       <td className="cifra py-2.5 pr-3 text-xs text-tenue">{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
       <td className="py-2.5 pr-3">
-        <span className="block font-medium">{f.descripcion}</span>
+        <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable} className="font-medium" />
         <span className="block text-xs text-tenue">
           {f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
         </span>

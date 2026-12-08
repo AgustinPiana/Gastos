@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
+import { NombreEditable } from "@/components/nombre-editable";
 import { nombreVisible } from "@/lib/analisis";
 import { LISTA_CATEGORIAS } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
@@ -87,7 +88,7 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
     <tr className={`fila-tabla align-top transition-opacity ${guardando ? "opacity-50" : ""}`}>
       <td className="cifra px-2 py-3 text-xs text-tenue">{fechaCorta(m.fecha)}</td>
       <td className="px-2 py-3">
-        <span className="font-medium">{nombreVisible(m.comercio) || m.descripcion}</span>
+        <NombreEditable id={m.id} nombre={m.nota || nombreVisible(m.comercio) || m.descripcion} original={nombreVisible(m.comercio) || m.descripcion} editable className="font-medium" />
         <span className="block text-xs text-tenue">
           {NOMBRES_FUENTE[m.fuente]}
           {m.descripcion.toLowerCase() !== m.comercio && ` · ${m.descripcion}`}

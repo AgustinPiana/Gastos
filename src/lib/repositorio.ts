@@ -115,7 +115,8 @@ export async function totalesPorMes(): Promise<TotalMes[]> {
 export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("./analisis").FilaAnalisis[]> {
   const b = await db();
   return b.query(`
-    SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio,
+    SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion,
+      coalesce(lower(nota), comercio) AS comercio,
       coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
       (CASE WHEN $1 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia"
     FROM movimientos
@@ -197,6 +198,7 @@ export interface MovimientoListado {
   categoria: string | null;
   pagadoPor: "yo" | "pareja";
   parteMia: number;
+  nota: string | null;
 }
 
 export async function listarMovimientos(f: FiltroMovimientos): Promise<MovimientoListado[]> {
@@ -206,12 +208,12 @@ export async function listarMovimientos(f: FiltroMovimientos): Promise<Movimient
   if (f.periodo) cond.push(`periodo = $${params.push(f.periodo)}`);
   if (f.texto) {
     const n = params.push(`%${f.texto}%`);
-    cond.push(`(comercio ILIKE $${n} OR descripcion ILIKE $${n})`);
+    cond.push(`(comercio ILIKE $${n} OR descripcion ILIKE $${n} OR nota ILIKE $${n})`);
   }
   if (f.destino) cond.push(`destino = $${params.push(f.destino)}`);
   if (f.soloSinCategoria) cond.push(`tipo IN ('gasto', 'reintegro') AND coalesce(categoria, 'Otros') = 'Otros'`);
   return b.query(`
-    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio, moneda,
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio, nota, moneda,
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
       pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
     FROM movimientos WHERE ${cond.join(" AND ")}
@@ -231,6 +233,8 @@ export interface CambioMovimiento {
   categoria?: string;
   parteMia?: number;
   pagadoPor?: "yo" | "pareja";
+  /** Nombre propio del gasto; "" lo borra. */
+  nota?: string;
 }
 
 export async function actualizarMovimiento(id: string, c: CambioMovimiento): Promise<void> {
@@ -241,6 +245,7 @@ export async function actualizarMovimiento(id: string, c: CambioMovimiento): Pro
   if (c.categoria) sets.push(`categoria = $${params.push(c.categoria)}`);
   if (c.parteMia !== undefined) sets.push(`parte_mia = $${params.push(c.parteMia)}`);
   if (c.pagadoPor) sets.push(`pagado_por = $${params.push(c.pagadoPor)}`);
+  if (c.nota !== undefined) sets.push(`nota = $${params.push(c.nota.trim() || null)}`);
   if (!sets.length) return;
   await b.query(`UPDATE movimientos SET ${sets.join(", ")} WHERE id = $1`, params);
 }
@@ -317,6 +322,8 @@ export interface GastoPersonal {
   comercio: string;
   categoria: string | null;
   destino: Destino | null;
+  nota: string | null;
+  referencia: string | null;
   /** lo que te toca: el total en lo personal, tu parte en lo compartido */
   monto: number;
   total: number;
@@ -327,7 +334,7 @@ export interface GastoPersonal {
 export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos: boolean): Promise<GastoPersonal[]> {
   const b = await db();
   return b.query(`
-    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, descripcion, comercio, categoria, destino,
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, descripcion, comercio, categoria, destino, nota, referencia,
       (coalesce(monto_ars, 0) * CASE WHEN destino = 'compartido'
         THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END)::float8 AS monto,
       coalesce(monto_ars, 0)::float8 AS total,
@@ -352,7 +359,7 @@ export async function periodosDe(rol: Rol, alcance: "personal" | "compartido"): 
 export async function historialCompartido(periodo: string): Promise<FilaSaldo[]> {
   const b = await db();
   return b.query(`
-    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, tipo, descripcion, categoria, moneda,
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, tipo, descripcion, comercio, nota, referencia, categoria, moneda,
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs",
       pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
     FROM movimientos

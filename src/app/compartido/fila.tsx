@@ -2,6 +2,7 @@
 
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
+import { NombreEditable } from "@/components/nombre-editable";
 import { LISTA_CATEGORIAS } from "@/lib/categorias";
 import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
 
@@ -9,6 +10,7 @@ export interface FilaVista {
   id: string;
   fecha: string;
   descripcion: string;
+  original: string;
   detalle: string;
   categoria: string | null;
   /** cuánto mueve la cuenta, desde quien mira: + te deben más, − debés más */
@@ -35,7 +37,7 @@ export function FilaCompartida({ f }: { f: FilaVista }) {
         <Icono className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{f.descripcion}</span>
+        <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable && !f.esPlata} className="font-medium" />
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-tenue">
           <span>{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</span>
           <span>· {f.detalle}</span>
