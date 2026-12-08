@@ -136,6 +136,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
         ...f.mov,
         destino: d?.destino ?? null,
         categoria: d?.categoria ?? null,
+        nota: f.propuesta?.nombre ?? null,
         pagadoPor: "yo",
         parteMia: d?.parteMia ?? 100,
       };
@@ -298,10 +299,11 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
       <td className="px-2 py-3">
         <div className="flex items-baseline gap-2">
           {d && !d.resuelta && !fila.yaCargado && <span className="size-2 shrink-0 translate-y-[-1px] rounded-full bg-acento" title="Para revisar" />}
-          <span>{m.descripcion}</span>
+          <span>{fila.propuesta?.nombre ?? m.descripcion}</span>
         </div>
         <div className="text-xs text-tenue">
           {NOMBRES_FUENTE[m.fuente]}
+          {fila.propuesta?.nombre && ` · ${m.descripcion}`}
           {m.cuota && ` · cuota ${m.cuota.actual}/${m.cuota.total}`}
           {m.moneda === "USD" && ` · U$S ${m.monto.toLocaleString("es-AR")} a $ ${m.cambio?.tc.toLocaleString("es-AR")}${m.cambio?.estimado ? " (estimado)" : ""}`}
           {!d && ` · ${NO_CUENTAN[m.tipo] ?? m.tipo}`}

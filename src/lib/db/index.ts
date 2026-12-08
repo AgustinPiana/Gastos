@@ -1,4 +1,4 @@
-import { ESQUEMA } from "./esquema";
+import { ESQUEMA, MIGRACIONES } from "./esquema";
 import { sembrarSiVacia } from "./semilla";
 
 /**
@@ -37,5 +37,11 @@ async function conectar(): Promise<Base> {
   }
   for (const sentencia of ESQUEMA) await b.query(sentencia);
   await sembrarSiVacia(b);
+  for (const m of MIGRACIONES) {
+    const hecha = await b.query(`SELECT 1 FROM migraciones WHERE nombre = $1`, [m.nombre]);
+    if ((hecha as unknown[]).length) continue;
+    for (const sentencia of m.sentencias) await b.query(sentencia);
+    await b.query(`INSERT INTO migraciones (nombre) VALUES ($1) ON CONFLICT DO NOTHING`, [m.nombre]);
+  }
   return b;
 }

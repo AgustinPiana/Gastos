@@ -15,7 +15,7 @@ function validar(r: ReglaNueva): ReglaNueva {
   if (!["personal", "compartido", "preguntar"].includes(r.destino)) throw new Error("Destino inválido.");
   if (r.categoria && !esCategoria(r.categoria)) throw new Error("Categoría inválida.");
   if (r.fuente && !FUENTES.includes(r.fuente)) throw new Error("Fuente inválida.");
-  return { ...r, patron, origen: "aprendida" };
+  return { ...r, patron, origen: "aprendida", nombre: r.nombre?.trim().slice(0, 60) || null };
 }
 
 const revalidar = (aplicada: boolean) => {

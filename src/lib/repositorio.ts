@@ -14,6 +14,8 @@ export interface MovimientoConfirmado extends Movimiento {
   parteMia: number;
   /** De quién es el gasto personal; lo importado es siempre del titular. */
   de?: Rol;
+  /** Nombre propio (lo pone una regla o se escribe a mano). */
+  nota?: string | null;
 }
 
 export type ReglaNueva = Omit<Regla, "id">;
@@ -21,7 +23,7 @@ export type ReglaNueva = Omit<Regla, "id">;
 export async function obtenerReglas(): Promise<Regla[]> {
   const b = await db();
   return b.query<Regla>(
-    `SELECT id, patron, coincidencia, fuente, destino, categoria, origen FROM reglas ORDER BY patron`,
+    `SELECT id, patron, coincidencia, fuente, destino, categoria, origen, nombre FROM reglas ORDER BY patron`,
   );
 }
 
@@ -37,11 +39,12 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
   const b = await db();
   for (const r of reglas) {
     await b.query(
-      `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen, nombre)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (patron, coincidencia, fuente)
-       DO UPDATE SET destino = EXCLUDED.destino, categoria = EXCLUDED.categoria, origen = EXCLUDED.origen`,
-      [r.patron, r.coincidencia, r.fuente, r.destino, r.categoria, r.origen],
+       DO UPDATE SET destino = EXCLUDED.destino, categoria = EXCLUDED.categoria, origen = EXCLUDED.origen,
+         nombre = coalesce(EXCLUDED.nombre, reglas.nombre)`,
+      [r.patron, r.coincidencia, r.fuente, r.destino, r.categoria, r.origen, r.nombre?.trim() || null],
     );
   }
   return reglas.length;
@@ -50,13 +53,13 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
 const COLUMNAS = [
   "id", "fuente", "fecha", "periodo", "descripcion", "comercio", "monto", "moneda", "monto_ars", "tc",
   "tc_estimado", "cuota_actual", "cuota_total", "tipo", "referencia", "archivo", "destino", "categoria",
-  "pagado_por", "parte_mia", "de",
+  "pagado_por", "parte_mia", "de", "nota",
 ] as const;
 
 const valores = (m: MovimientoConfirmado) => [
   m.id, m.fuente, m.fecha, m.periodo, m.descripcion, m.comercio, m.monto, m.moneda, m.montoArs,
   m.cambio?.tc ?? null, m.cambio?.estimado ?? false, m.cuota?.actual ?? null, m.cuota?.total ?? null,
-  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo",
+  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo", m.nota ?? null,
 ];
 
 /**
@@ -262,8 +265,8 @@ export async function quitarMovimientoManual(id: string): Promise<boolean> {
 export async function actualizarRegla(id: number, r: ReglaNueva): Promise<void> {
   const b = await db();
   await b.query(
-    `UPDATE reglas SET patron = $2, coincidencia = $3, fuente = $4, destino = $5, categoria = $6, origen = $7 WHERE id = $1`,
-    [id, r.patron, r.coincidencia, r.fuente, r.destino, r.categoria, r.origen],
+    `UPDATE reglas SET patron = $2, coincidencia = $3, fuente = $4, destino = $5, categoria = $6, origen = $7, nombre = $8 WHERE id = $1`,
+    [id, r.patron, r.coincidencia, r.fuente, r.destino, r.categoria, r.origen, r.nombre?.trim() || null],
   );
 }
 
@@ -286,6 +289,8 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
     `fuente NOT IN ('planilla', 'manual')`,
   ];
   let sets = `categoria = coalesce($2, categoria)`;
+  // el nombre de la regla no pisa uno puesto a mano
+  if (r.nombre?.trim()) sets += `, nota = coalesce(nota, $${params.push(r.nombre.trim())})`;
   if (r.destino !== "preguntar") {
     const n = params.push(r.destino);
     sets += `, parte_mia = CASE WHEN destino IS DISTINCT FROM $${n} THEN (CASE WHEN $${n} = 'compartido' THEN 50 ELSE 100 END) ELSE parte_mia END, destino = $${n}`;

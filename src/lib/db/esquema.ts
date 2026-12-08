@@ -48,4 +48,26 @@ export const ESQUEMA = [
   `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS de text NOT NULL DEFAULT 'yo'`,
   // 2026-12: nombre propio para un gasto ("EBANX S.A." → "Shein"); la descripción original no se toca
   `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS nota text`,
+  // 2026-12: una regla también puede ponerle nombre al gasto
+  `ALTER TABLE reglas ADD COLUMN IF NOT EXISTS nombre text`,
+  `CREATE TABLE IF NOT EXISTS migraciones (nombre text PRIMARY KEY, hecha_en timestamptz NOT NULL DEFAULT now())`,
+];
+
+/**
+ * Cambios de datos que se hacen una sola vez, después de sembrar las reglas
+ * (así, si después se borra o cambia algo a mano, no vuelve).
+ */
+export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
+  {
+    // los pagos "EBANX S.A." de Mercado Pago son viajes en Uber
+    nombre: "2026-12-ebanx-es-uber",
+    sentencias: [
+      `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen, nombre)
+       VALUES ('ebanx', 'contiene', NULL, 'personal', 'Transporte', 'inicial', 'Uber')
+       ON CONFLICT (patron, coincidencia, fuente) DO UPDATE SET categoria = 'Transporte', nombre = 'Uber'`,
+      `UPDATE movimientos SET categoria = 'Transporte', nota = coalesce(nota, 'Uber')
+       WHERE comercio LIKE '%ebanx%' AND tipo IN ('gasto', 'reintegro') AND fuente NOT IN ('planilla', 'manual')
+         AND coalesce(categoria, 'Otros') = 'Otros'`,
+    ],
+  },
 ];

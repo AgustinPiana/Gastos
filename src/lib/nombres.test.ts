@@ -38,4 +38,21 @@ describe("nombres de gastos", () => {
     await repo.actualizarMovimiento("mp:42", { nota: "  " });
     expect((await repo.gastosPersonales("yo", "2026-12", false))[0].nota).toBeNull();
   });
+
+  it("la regla de EBANX: Uber, Transporte, sin pisar un nombre puesto a mano", async () => {
+    const repo = await import("./repositorio");
+    const { clasificar } = await import("./reglas");
+    const reglas = await repo.obtenerReglas();
+    const ebanx = reglas.find((r) => r.patron === "ebanx");
+    expect(ebanx).toMatchObject({ categoria: "Transporte", nombre: "Uber", destino: "personal" });
+
+    const mov = (id: string) => ({ ...gastoManual("yo", { fecha: "2026-12-03", descripcion: "Pago EBANX S.A.", monto: 5300, categoria: "Otros", compartido: false, pagoYo: true, reparto: "mitad" }), id, fuente: "mercadopago" as const, comercio: "ebanx s.a." });
+    expect(clasificar(mov("x"), reglas)).toMatchObject({ categoria: "Transporte", nombre: "Uber", revisar: false });
+
+    await repo.guardarMovimientos([mov("mp:a"), { ...mov("mp:b"), nota: "Shein" }]);
+    await repo.aplicarReglaAGuardados(ebanx!);
+    const filas = await repo.gastosPersonales("yo", "2026-12", false);
+    expect(filas.find((f) => f.id === "mp:a")).toMatchObject({ nota: "Uber", categoria: "Transporte" });
+    expect(filas.find((f) => f.id === "mp:b")?.nota).toBe("Shein");
+  });
 });

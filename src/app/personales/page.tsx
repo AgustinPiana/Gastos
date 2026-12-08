@@ -139,7 +139,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                     medio: [
                       f.fuente === "manual" ? "Cargado a mano" : NOMBRES_FUENTE[f.fuente],
                       f.nota && f.nota !== f.descripcion ? f.descripcion : null,
-                      esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
+                      !f.nota && esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
                     ].filter(Boolean).join(" · "),
                     categoria: f.categoria ?? "Otros", compartido: f.destino === "compartido",
                     monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual",

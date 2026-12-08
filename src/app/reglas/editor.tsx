@@ -70,6 +70,15 @@ function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: R
           {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
+      <label className="w-36">
+        <span className="etiqueta">Se llama</span>
+        <input
+          value={r.nombre ?? ""} maxLength={60} placeholder="como venga"
+          onChange={(e) => setR({ ...r, nombre: e.target.value || null })}
+          onKeyDown={(e) => e.key === "Enter" && guardar()}
+          className={campo}
+        />
+      </label>
       <label className="flex h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-superficie-2 px-3 text-xs text-tenue">
         <input type="checkbox" className="accent-marca" checked={aplicar} onChange={(e) => setAplicar(e.target.checked)} />
         aplicar a lo ya cargado
@@ -93,7 +102,7 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
   const [editando, setEditando] = useState<number | null>(null);
   const [filtro, setFiltro] = useState("");
   const [quitando, empezar] = useTransition();
-  const visibles = reglas.filter((r) => !filtro || r.patron.includes(filtro.toLowerCase()) || (r.categoria ?? "").toLowerCase().includes(filtro.toLowerCase()));
+  const visibles = reglas.filter((r) => !filtro || r.patron.includes(filtro.toLowerCase()) || (r.nombre ?? "").toLowerCase().includes(filtro.toLowerCase()) || (r.categoria ?? "").toLowerCase().includes(filtro.toLowerCase()));
 
   return (
     <>
@@ -112,6 +121,7 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
               <span className="min-w-0 font-medium">
                 {r.patron}
                 <span className="font-normal text-tenue">
+                  {r.nombre && <> → <span className="text-tinta">{r.nombre}</span></>}
                   {r.coincidencia === "exacto" && " (exacto)"}
                   {r.fuente && ` · solo ${NOMBRES_FUENTE[r.fuente]}`}
                   {r.origen === "aprendida" && " · aprendida"}

@@ -8,6 +8,8 @@ export interface ReglaSemilla {
   fuente?: string;
   destino: string;
   categoria?: string;
+  /** nombre que se le pone al gasto */
+  nombre?: string;
 }
 
 /**
@@ -33,9 +35,9 @@ export async function sembrarReglas(b: Base, reglas: ReglaSemilla[]): Promise<nu
   for (const r of reglas) {
     if (r.categoria && !esCategoria(r.categoria)) throw new Error(`Regla "${r.patron}": categoría desconocida "${r.categoria}"`);
     const filas = await b.query(
-      `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen)
-       VALUES ($1, $2, $3, $4, $5, 'inicial') ON CONFLICT DO NOTHING RETURNING id`,
-      [r.patron, r.coincidencia ?? "contiene", r.fuente ?? null, r.destino, r.categoria ?? null],
+      `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen, nombre)
+       VALUES ($1, $2, $3, $4, $5, 'inicial', $6) ON CONFLICT DO NOTHING RETURNING id`,
+      [r.patron, r.coincidencia ?? "contiene", r.fuente ?? null, r.destino, r.categoria ?? null, r.nombre ?? null],
     );
     cargadas += filas.length;
   }

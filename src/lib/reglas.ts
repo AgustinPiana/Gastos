@@ -18,6 +18,8 @@ export interface Regla {
   destino: Destino | "preguntar";
   categoria: Categoria | null;
   origen: "inicial" | "aprendida";
+  /** Nombre que se le pone al gasto (por ejemplo, "EBANX S.A." → "Uber"); null = el del resumen. */
+  nombre?: string | null;
 }
 
 export interface Clasificacion {
@@ -26,6 +28,8 @@ export interface Clasificacion {
   /** Hay que decidir a mano: no hubo regla, o la regla dice "preguntar". */
   revisar: boolean;
   reglaId: number | null;
+  /** nombre propio que pone la regla */
+  nombre?: string | null;
 }
 
 const especificidad = (r: Regla) => (r.coincidencia === "exacto" ? 1000 : 0) + r.patron.length + (r.fuente ? 500 : 0);
@@ -52,5 +56,6 @@ export function clasificar(m: Movimiento, reglas: Regla[]): Clasificacion {
     categoria: regla.categoria ?? "Otros",
     revisar: regla.destino === "preguntar" || !regla.categoria,
     reglaId: regla.id,
+    nombre: regla.nombre ?? null,
   };
 }

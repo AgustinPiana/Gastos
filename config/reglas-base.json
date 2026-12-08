@@ -1,6 +1,7 @@
 [
   { "patron": "sube", "destino": "personal", "categoria": "Transporte" },
   { "patron": "uber", "destino": "personal", "categoria": "Transporte" },
+  { "patron": "ebanx", "destino": "personal", "categoria": "Transporte", "nombre": "Uber" },
   { "patron": "cabify", "destino": "personal", "categoria": "Transporte" },
   { "patron": "didi", "destino": "personal", "categoria": "Transporte" },
   { "patron": "ypf", "destino": "personal", "categoria": "Auto" },

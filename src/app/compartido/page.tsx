@@ -41,7 +41,7 @@ function vista(f: FilaSaldo, rol: Rol, otro: string): FilaVista {
     detalle: esPlata
       ? emisor === rol ? `le pasaste a ${otro}` : `${otro} te pasó`
       : `${f.pagadoPor === rol ? "pagaste vos" : `pagó ${otro}`} · ${reparto}${f.fuente === "manual" ? "" : ` · ${NOMBRES_FUENTE[f.fuente]}`}`
-        + (esIntermediario(f.descripcion) && f.referencia ? ` · op. ${f.referencia}` : ""),
+        + (!f.nota && esIntermediario(f.descripcion) && f.referencia ? ` · op. ${f.referencia}` : ""),
     categoria: f.categoria,
     efecto: signo * aporte(f),
     total: Math.abs(f.montoArs),
