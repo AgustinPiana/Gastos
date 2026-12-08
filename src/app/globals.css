@@ -1,22 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --papel: #f7f5f0;
-  --tinta: #1d1b18;
-  --tenue: #77716a;
-  --linea: #dcd6cc;
-  --acento: #b23a1c; /* salsa */
-  --compartido: #3f6a4a; /* texto */
-  /* series de gráficos (validadas contra --papel: banda, croma, daltonismo, contraste) */
-  --serie-personal: #3a6fc4;
-  --serie-compartido: #2f9a6a;
+  color-scheme: dark;
+  --papel: #0b0e14; /* fondo de la app */
+  --superficie: #141821; /* paneles */
+  --superficie-2: #1c2130; /* campos, hover */
+  --tinta: #eef1f6;
+  --tenue: #8a93a6;
+  --linea: #252b38;
+  --marca: #c6f432; /* lima: acciones y navegación activa */
+  --sobre-marca: #0b0e14;
+  --acento: #ff7a5c; /* coral: subas, alertas */
+  --compartido: #3ddba6; /* texto de lo compartido y lo que te deben */
+  /* series de gráficos (validadas contra --superficie: banda, croma, daltonismo, contraste) */
+  --serie-personal: #6e8bff;
+  --serie-compartido: #1fb98a;
 }
 
 @theme inline {
   --color-papel: var(--papel);
+  --color-superficie: var(--superficie);
+  --color-superficie-2: var(--superficie-2);
   --color-tinta: var(--tinta);
   --color-tenue: var(--tenue);
   --color-linea: var(--linea);
+  --color-marca: var(--marca);
+  --color-sobre-marca: var(--sobre-marca);
   --color-acento: var(--acento);
   --color-compartido: var(--compartido);
   --color-serie-personal: var(--serie-personal);
@@ -30,7 +39,43 @@ body {
   color: var(--tinta);
 }
 
+option {
+  background: var(--superficie-2);
+  color: var(--tinta);
+}
+
 .cifra {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl bg-superficie p-5 sm:p-6;
+  }
+  .titulo-panel {
+    @apply mb-4 text-sm font-semibold text-tinta;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-marca px-4 py-2 text-sm font-semibold text-sobre-marca transition hover:brightness-110 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-sec {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-superficie-2 px-4 py-2 text-sm font-medium text-tinta transition hover:bg-linea disabled:pointer-events-none disabled:opacity-50;
+  }
+  .campo {
+    @apply mt-1 block w-full rounded-lg bg-superficie-2 px-3 py-2 text-sm text-tinta outline-none placeholder:text-tenue/70 focus:ring-2 focus:ring-marca/60;
+  }
+  .etiqueta {
+    @apply block text-xs font-medium text-tenue;
+  }
+  /* select dentro de tablas: se ve como texto hasta que lo tocás */
+  .sel {
+    @apply max-w-full cursor-pointer rounded-md bg-transparent px-1.5 py-1 outline-none hover:bg-superficie-2 focus:bg-superficie-2 focus:ring-2 focus:ring-marca/50 disabled:cursor-default disabled:hover:bg-transparent;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+  .fila-tabla {
+    @apply border-b border-linea/70 last:border-0;
+  }
 }

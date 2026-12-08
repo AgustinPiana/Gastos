@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangle, CheckCircle2, FileText, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { LISTA_CATEGORIAS, type Categoria } from "@/lib/categorias";
@@ -161,39 +162,46 @@ export function Validacion({ apodo }: { apodo: string }) {
 
   return (
     <div>
-      <form action={leer} className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-linea pb-6">
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-tenue">Resúmenes del mes: PDF de Santander, .txt de Macro, CSV de Mercado Pago</span>
+      <form action={leer} className="panel flex flex-wrap items-center gap-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-marca/15 text-marca"><Upload className="size-5" /></span>
+        <label className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="text-sm font-medium">Resúmenes del mes</span>
+          <span className="text-xs text-tenue">PDF de Santander, .txt de Macro, CSV de Mercado Pago. Podés subir varios juntos.</span>
           <input
             name="archivos" type="file" multiple required accept=".pdf,.csv,.txt"
-            className="text-sm file:mr-4 file:cursor-pointer file:border-0 file:border-b file:border-tinta file:bg-transparent file:px-0 file:py-1 file:font-medium"
+            className="mt-1 text-sm text-tenue file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-superficie-2 file:px-4 file:py-2 file:text-sm file:font-medium file:text-tinta hover:file:bg-linea"
           />
         </label>
-        <button disabled={leyendo} className="text-sm font-medium underline underline-offset-4 disabled:opacity-50">
-          {leyendo ? "Leyendo…" : "Leer archivos →"}
+        <button disabled={leyendo} className="btn">
+          {leyendo ? "Leyendo…" : "Leer archivos"}
         </button>
       </form>
 
-      {error && <p className="mt-4 text-sm text-acento">{error}</p>}
+      {error && <p className="mt-4 flex items-center gap-2 rounded-xl bg-acento/15 px-4 py-3 text-sm text-acento"><AlertTriangle className="size-4 shrink-0" />{error}</p>}
 
       {resultado && (
-        <p className="mt-8 text-lg">
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-compartido/15 px-5 py-4 text-sm">
+          <CheckCircle2 className="size-5 text-compartido" />
           Listo: {resultado.nuevos} movimientos guardados
           {resultado.repetidos > 0 && `, ${resultado.repetidos} ya estaban`}
           {resultado.reglas > 0 && `, ${resultado.reglas} reglas aprendidas`}.{" "}
-          <Link href="/" className="underline underline-offset-4">Ver el resumen →</Link>
+          <Link href="/" className="font-medium text-marca hover:underline">Ver el resumen</Link>
         </p>
       )}
 
       {lectura && (
         <>
-          <ul className="mt-6 space-y-3 text-sm">
+          <ul className="mt-4 grid gap-3 text-sm md:grid-cols-2">
             {lectura.archivos.map((a) => (
-              <li key={a.archivo}>
-                <span className="font-medium">{a.fuente ? NOMBRES_FUENTE[a.fuente] : "Sin reconocer"}</span>
-                <span className="text-tenue"> · {a.archivo.split(/[\\/]/).pop()} · {a.cantidad} movimientos</span>
-                {a.controles.map((c) => <div key={c} className="text-tenue">✓ {c}</div>)}
-                {a.advertencias.map((c) => <div key={c} className="text-acento">! {c}</div>)}
+              <li key={a.archivo} className="panel !p-4">
+                <div className="flex items-center gap-2">
+                  <FileText className="size-4 text-tenue" />
+                  <span className="font-medium">{a.fuente ? NOMBRES_FUENTE[a.fuente] : "Sin reconocer"}</span>
+                  <span className="chip ml-auto bg-superficie-2 text-tenue">{a.cantidad} movimientos</span>
+                </div>
+                <div className="mt-1 truncate text-xs text-tenue">{a.archivo.split(/[\\/]/).pop()}</div>
+                {a.controles.map((c) => <div key={c} className="mt-1.5 flex gap-1.5 text-xs text-compartido"><CheckCircle2 className="size-3.5 shrink-0" />{c}</div>)}
+                {a.advertencias.map((c) => <div key={c} className="mt-1.5 flex gap-1.5 text-xs text-acento"><AlertTriangle className="size-3.5 shrink-0" />{c}</div>)}
               </li>
             ))}
             {lectura.repetidosEnLoSubido > 0 && (
@@ -201,16 +209,16 @@ export function Validacion({ apodo }: { apodo: string }) {
             )}
           </ul>
 
-          <div className="mt-10 flex flex-wrap items-baseline gap-x-10 gap-y-2 border-y border-linea py-4">
+          <div className="mt-4 grid grid-cols-3 gap-3">
             <Cifra rotulo="Personal" valor={cuentas.totalPersonal} />
             <Cifra rotulo="Compartido" valor={cuentas.totalCompartido} color="text-compartido" />
-            <div>
-              <div className="text-sm text-tenue">Para revisar</div>
-              <div className={`cifra text-2xl ${cuentas.revisar ? "text-acento" : ""}`}>{cuentas.revisar}</div>
+            <div className="panel !p-4">
+              <div className="text-xs text-tenue">Para revisar</div>
+              <div className={`cifra mt-1 text-xl font-semibold sm:text-2xl ${cuentas.revisar ? "text-acento" : ""}`}>{cuentas.revisar}</div>
             </div>
           </div>
 
-          <nav className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <nav className="mt-6 flex gap-1.5 overflow-x-auto pb-1 text-sm">
             {([
               ["revisar", `Para revisar (${cuentas.revisar})`],
               ["todo", `Todos los gastos (${cuentas.compartido + cuentas.personal})`],
@@ -219,15 +227,16 @@ export function Validacion({ apodo }: { apodo: string }) {
               ["nocuentan", `No son gasto (${cuentas.nocuentan})`],
               ["cargados", `Ya cargados (${lectura.filas.length - pendientes.length})`],
             ] as [Filtro, string][]).map(([f, texto]) => (
-              <button key={f} onClick={() => setFiltro(f)} className={filtro === f ? "underline underline-offset-[6px]" : "text-tenue hover:text-tinta"}>
+              <button key={f} onClick={() => setFiltro(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 font-medium transition ${filtro === f ? "bg-marca text-sobre-marca" : "bg-superficie text-tenue hover:text-tinta"}`}>
                 {texto}
               </button>
             ))}
           </nav>
 
-          <table className="mt-4 w-full text-sm">
+          <div className="panel mt-3 overflow-x-auto !px-3 sm:!px-5">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead>
-              <tr className="border-b border-linea text-left text-tenue">
+              <tr className="text-left text-xs text-tenue">
                 <th className="py-2 pr-3 font-normal">Fecha</th>
                 <th className="py-2 pr-3 font-normal">Descripción</th>
                 <th className="py-2 pr-6 text-right font-normal">Monto</th>
@@ -244,17 +253,18 @@ export function Validacion({ apodo }: { apodo: string }) {
             </tbody>
           </table>
           {visibles.length === 0 && (
-            <p className="py-8 text-tenue">{filtro === "revisar" ? "No queda nada por revisar." : "Nada en esta lista."}</p>
+            <p className="px-2 py-8 text-tenue">{filtro === "revisar" ? "No queda nada por revisar." : "Nada en esta lista."}</p>
           )}
+          </div>
 
-          <div className="sticky bottom-0 mt-8 flex items-baseline gap-6 border-t border-linea bg-papel py-4">
+          <div className="sticky bottom-20 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-superficie-2/95 px-5 py-4 shadow-2xl shadow-black/40 backdrop-blur-md lg:bottom-4">
             <button onClick={guardar} disabled={guardando || pendientes.length === 0}
-              className="text-base font-medium underline underline-offset-4 disabled:opacity-50">
-              {guardando ? "Guardando…" : `Guardar ${pendientes.length} movimientos →`}
+              className="btn">
+              {guardando ? "Guardando…" : `Guardar ${pendientes.length} movimientos`}
             </button>
             {cuentas.revisar > 0 && (
-              <span className="text-sm text-tenue">
-                Quedan {cuentas.revisar} sin revisar: se guardan como están (personal, Otros) y los podés corregir después.
+              <span className="text-xs text-tenue">
+                ¿Apurado? Guardá igual: los {cuentas.revisar} sin revisar quedan en Otros y los clasificás después desde Movimientos.
               </span>
             )}
           </div>
@@ -266,9 +276,9 @@ export function Validacion({ apodo }: { apodo: string }) {
 
 function Cifra({ rotulo, valor, color = "" }: { rotulo: string; valor: number; color?: string }) {
   return (
-    <div>
-      <div className="text-sm text-tenue">{rotulo}</div>
-      <div className={`cifra text-2xl ${color}`}>{pesos(valor)}</div>
+    <div className="panel min-w-0 !p-4">
+      <div className="text-xs text-tenue">{rotulo}</div>
+      <div className={`cifra mt-1 truncate text-xl font-semibold sm:text-2xl ${color}`}>{pesos(valor)}</div>
     </div>
   );
 }
@@ -283,11 +293,11 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
   const m = fila.mov;
   const apagada = !d || fila.yaCargado;
   return (
-    <tr className={`border-b border-linea/60 align-top ${apagada ? "text-tenue" : ""}`}>
-      <td className="cifra py-2 pr-3">{fechaCorta(m.fecha)}</td>
-      <td className="py-2 pr-3">
+    <tr className={`fila-tabla align-top ${apagada ? "text-tenue" : ""}`}>
+      <td className="cifra px-2 py-3 text-xs text-tenue">{fechaCorta(m.fecha)}</td>
+      <td className="px-2 py-3">
         <div className="flex items-baseline gap-2">
-          {d && !d.resuelta && !fila.yaCargado && <span className="text-acento" title="Para revisar">●</span>}
+          {d && !d.resuelta && !fila.yaCargado && <span className="size-2 shrink-0 translate-y-[-1px] rounded-full bg-acento" title="Para revisar" />}
           <span>{m.descripcion}</span>
         </div>
         <div className="text-xs text-tenue">
@@ -297,48 +307,48 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           {!d && ` · ${NO_CUENTAN[m.tipo] ?? m.tipo}`}
         </div>
       </td>
-      <td className={`cifra py-2 pr-6 text-right ${(m.montoArs ?? 0) < 0 ? "text-compartido" : ""}`}>
+      <td className={`cifra px-2 py-3 pr-4 text-right font-medium ${(m.montoArs ?? 0) < 0 ? "text-compartido" : ""}`}>
         {m.montoArs === null ? "—" : pesos(m.montoArs)}
       </td>
       {d && !fila.yaCargado ? (
         <>
-          <td className="py-2 pr-3">
-            <div className="flex gap-3">
+          <td className="px-2 py-2.5">
+            <div className="inline-flex rounded-full bg-superficie-2 p-0.5">
               {(["personal", "compartido"] as const).map((dest) => (
                 <button key={dest} aria-pressed={d.destino === dest} onClick={() => cambiar(fila, { destino: dest })}
-                  className={d.destino === dest
-                    ? `font-medium underline underline-offset-4 ${dest === "compartido" ? "text-compartido" : ""}`
-                    : "text-tenue hover:text-tinta"}>
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${d.destino === dest
+                    ? dest === "compartido" ? "bg-compartido text-sobre-marca" : "bg-serie-personal text-sobre-marca"
+                    : "text-tenue hover:text-tinta"}`}>
                   {dest === "personal" ? "Personal" : "Compartido"}
                 </button>
               ))}
             </div>
             {d.destino === "compartido" && (
               <select value={d.parteMia} onChange={(e) => cambiar(fila, { parteMia: Number(e.target.value) })}
-                className="mt-1 bg-transparent text-xs text-tenue outline-none">
+                className="sel mt-1 block text-xs text-tenue">
                 <option value={50}>mitad cada uno</option>
                 <option value={0}>todo de {apodo}</option>
               </select>
             )}
           </td>
-          <td className="py-2 pr-3">
+          <td className="px-2 py-2.5">
             <select value={d.categoria} onChange={(e) => cambiar(fila, { categoria: e.target.value as Categoria })}
               disabled={m.tipo === "impuesto"}
-              className="border-b border-transparent bg-transparent outline-none hover:border-linea focus:border-tinta disabled:text-tenue">
+              className={`sel disabled:text-tenue ${d.categoria === "Otros" && m.tipo !== "impuesto" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}>
               {LISTA_CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </td>
-          <td className="py-2">
+          <td className="px-2 py-3">
             {d.tocada && m.comercio && (
               <label className="flex items-center gap-1 text-xs text-tenue" title={`Próxima vez que aparezca "${m.comercio}", clasificarlo igual`}>
-                <input type="checkbox" checked={d.recordar} onChange={(e) => setRecordar(e.target.checked)} />
+                <input type="checkbox" className="accent-marca" checked={d.recordar} onChange={(e) => setRecordar(e.target.checked)} />
                 siempre
               </label>
             )}
           </td>
         </>
       ) : (
-        <td colSpan={3} className="py-2 text-xs">{fila.yaCargado ? "Ya estaba cargado" : ""}</td>
+        <td colSpan={3} className="px-2 py-3 text-xs">{fila.yaCargado ? "Ya estaba cargado" : ""}</td>
       )}
     </tr>
   );

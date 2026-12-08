@@ -57,4 +57,20 @@ describe("cuenta compartida y correcciones (PGlite en memoria)", () => {
     expect(await repo.quitarMovimientoManual("m:2")).toBe(false); // lo importado no se borra
     expect((await repo.listarMovimientos({ soloSinCategoria: true })).map((m) => m.id)).toContain("m:1");
   });
+
+  it("recategorizar después: cambia la categoría de los iguales sin tocarles el destino", async () => {
+    const repo = await import("./repositorio");
+    await repo.guardarMovimientos([
+      mov("tuenti", { id: "t:1" }),
+      mov("tuenti", { id: "t:2", destino: "compartido", parteMia: 50 }),
+    ]);
+    expect(await repo.contarSinCategoria()).toBeGreaterThanOrEqual(2);
+    const n = await repo.aplicarReglaAGuardados({ patron: "tuenti", coincidencia: "contiene", fuente: null, destino: "preguntar", categoria: "Tuenti", origen: "aprendida" });
+    expect(n).toBe(2);
+    const filas = await repo.listarMovimientos({ texto: "tuenti" });
+    expect(filas.map((f) => [f.id, f.categoria, f.destino, f.parteMia]).sort()).toEqual([
+      ["t:1", "Tuenti", "personal", 100],
+      ["t:2", "Tuenti", "compartido", 50],
+    ]);
+  });
 });

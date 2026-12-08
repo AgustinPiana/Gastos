@@ -29,7 +29,9 @@ const CATEGORIAS: Record<string, Categoria> = {
   "luz": "Luz",
   "expensas": "Expensas",
   "gas": "Gas",
-  "mascota": "Mascota",
+  "mascota": "Gatos",
+  "gatos": "Gatos",
+  "tuenti": "Tuenti",
   "viajes": "Viajes",
   "municipal": "Casa",
 };

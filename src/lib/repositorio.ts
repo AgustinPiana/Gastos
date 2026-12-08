@@ -280,3 +280,19 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
   const filas = await b.query(`UPDATE movimientos SET ${sets} WHERE ${cond.join(" AND ")} RETURNING id`, params);
   return filas.length;
 }
+
+/** Gastos que quedaron en "Otros" (por ejemplo, guardados de apuro): para clasificarlos después. */
+export async function contarSinCategoria(): Promise<number> {
+  const b = await db();
+  const [{ n }] = await b.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM movimientos
+     WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Otros') = 'Otros'`,
+  );
+  return n;
+}
+
+export async function comercioYDestino(id: string): Promise<{ comercio: string; destino: Destino | null } | null> {
+  const b = await db();
+  const [f] = await b.query<{ comercio: string; destino: Destino | null }>(`SELECT comercio, destino FROM movimientos WHERE id = $1`, [id]);
+  return f ?? null;
+}

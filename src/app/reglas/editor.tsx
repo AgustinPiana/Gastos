@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LISTA_CATEGORIAS, type Categoria } from "@/lib/categorias";
 import type { Regla } from "@/lib/reglas";
@@ -7,7 +8,7 @@ import type { ReglaNueva } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
 import { eliminarRegla, guardarRegla } from "./acciones";
 
-const campo = "border-b border-linea bg-transparent py-1 outline-none focus:border-tinta";
+const campo = "campo";
 const DESTINOS = { personal: "Personal", compartido: "Compartido", preguntar: "Preguntar cada vez" } as const;
 const FUENTES: Fuente[] = ["mercadopago", "santander", "macro"];
 
@@ -33,11 +34,11 @@ function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: R
     });
 
   return (
-    <div className="flex flex-wrap items-end gap-x-5 gap-y-3 text-sm">
+    <div className="flex flex-wrap items-end gap-3 text-sm">
       <label className="min-w-40 flex-1">
-        <span className="block text-xs text-tenue">Si el comercio</span>
-        <span className="flex items-baseline gap-2">
-          <select aria-label="Coincidencia" value={r.coincidencia} onChange={(e) => setR({ ...r, coincidencia: e.target.value as ReglaNueva["coincidencia"] })} className={campo}>
+        <span className="etiqueta">Si el comercio</span>
+        <span className="flex gap-2">
+          <select aria-label="Coincidencia" value={r.coincidencia} onChange={(e) => setR({ ...r, coincidencia: e.target.value as ReglaNueva["coincidencia"] })} className={`${campo} !w-auto shrink-0`}>
             <option value="contiene">contiene</option>
             <option value="exacto">es exactamente</option>
           </select>
@@ -45,39 +46,39 @@ function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: R
             aria-label="Texto" value={r.patron} autoFocus={id !== null} placeholder="ej.: farmacity"
             onChange={(e) => setR({ ...r, patron: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && guardar()}
-            className={`min-w-0 flex-1 ${campo}`}
+            className={`${campo} min-w-0 flex-1`}
           />
         </span>
       </label>
       <label>
-        <span className="block text-xs text-tenue">En</span>
+        <span className="etiqueta">En</span>
         <select value={r.fuente ?? ""} onChange={(e) => setR({ ...r, fuente: (e.target.value || null) as Fuente | null })} className={campo}>
           <option value="">Cualquier fuente</option>
           {FUENTES.map((f) => <option key={f} value={f}>{NOMBRES_FUENTE[f]}</option>)}
         </select>
       </label>
       <label>
-        <span className="block text-xs text-tenue">Va a</span>
+        <span className="etiqueta">Va a</span>
         <select value={r.destino} onChange={(e) => setR({ ...r, destino: e.target.value as ReglaNueva["destino"] })} className={campo}>
           {Object.entries(DESTINOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </label>
       <label>
-        <span className="block text-xs text-tenue">Categoría</span>
+        <span className="etiqueta">Categoría</span>
         <select value={r.categoria ?? ""} onChange={(e) => setR({ ...r, categoria: (e.target.value || null) as Categoria | null })} className={campo}>
           <option value="">Sin cambiar</option>
           {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
-      <label className="flex items-center gap-2 py-1 text-xs text-tenue">
-        <input type="checkbox" checked={aplicar} onChange={(e) => setAplicar(e.target.checked)} />
+      <label className="flex h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-superficie-2 px-3 text-xs text-tenue">
+        <input type="checkbox" className="accent-marca" checked={aplicar} onChange={(e) => setAplicar(e.target.checked)} />
         aplicar a lo ya cargado
       </label>
-      <span className="flex gap-4 py-1">
-        <button onClick={guardar} disabled={guardando || !r.patron.trim()} className="font-medium underline underline-offset-4 disabled:opacity-50">
+      <span className="flex items-center gap-2">
+        <button onClick={guardar} disabled={guardando || !r.patron.trim()} className="btn h-[38px]">
           {guardando ? "Guardando…" : id === null ? "Agregar" : "Guardar"}
         </button>
-        {id !== null && <button onClick={alTerminar} className="text-tenue hover:text-tinta">Cancelar</button>}
+        {id !== null && <button onClick={alTerminar} className="btn-sec h-[38px]">Cancelar</button>}
       </span>
       {mensaje && <p className={`w-full text-xs ${mensaje.ok ? "text-compartido" : "text-acento"}`}>{mensaje.texto}</p>}
     </div>
@@ -98,39 +99,38 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
     <>
       <input
         value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder={`Buscar entre ${reglas.length} reglas`}
-        className={`mb-4 w-full max-w-xs text-sm ${campo}`}
+        className={`${campo} mb-3 max-w-xs`}
       />
-      <ul className={`max-w-4xl text-sm ${quitando ? "opacity-60" : ""}`}>
+      <ul className={`text-sm ${quitando ? "opacity-60" : ""}`}>
         {visibles.map((r) =>
           editando === r.id ? (
-            <li key={r.id} className="border-b border-linea py-4">
+            <li key={r.id} className="fila-tabla rounded-xl bg-superficie-2/60 p-3 my-2">
               <Formulario id={r.id} inicial={r} alTerminar={() => setEditando(null)} />
             </li>
           ) : (
-            <li key={r.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-linea/60 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_auto]">
-              <span className="min-w-0">
+            <li key={r.id} className="fila-tabla grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.5fr)_auto]">
+              <span className="min-w-0 font-medium">
                 {r.patron}
-                <span className="text-tenue">
+                <span className="font-normal text-tenue">
                   {r.coincidencia === "exacto" && " (exacto)"}
                   {r.fuente && ` · solo ${NOMBRES_FUENTE[r.fuente]}`}
                   {r.origen === "aprendida" && " · aprendida"}
                 </span>
               </span>
-              <span className={`hidden sm:block ${r.destino === "compartido" ? "text-compartido" : r.destino === "preguntar" ? "text-acento" : ""}`}>
-                {DESTINOS[r.destino]}
-              </span>
+              <span className="hidden sm:block"><ChipDestino d={r.destino} /></span>
               <span className="hidden sm:block">{r.categoria ?? <span className="text-tenue">—</span>}</span>
-              <span className="flex gap-4 text-xs">
-                <button onClick={() => setEditando(r.id)} className="text-tenue underline underline-offset-4 hover:text-tinta">Editar</button>
+              <span className="flex gap-1">
+                <button onClick={() => setEditando(r.id)} aria-label={`Editar ${r.patron}`} className="grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-tinta"><Pencil className="size-4" /></button>
                 <button
                   onClick={() => confirm(`¿Borrar la regla «${r.patron}»? Lo ya cargado no cambia.`) && empezar(() => eliminarRegla(r.id))}
-                  className="text-tenue underline underline-offset-4 hover:text-acento"
+                  aria-label={`Borrar ${r.patron}`}
+                  className="grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
                 >
-                  Borrar
+                  <Trash2 className="size-4" />
                 </button>
               </span>
-              <span className="col-span-2 text-xs text-tenue sm:hidden">
-                {DESTINOS[r.destino]}{r.categoria && ` · ${r.categoria}`}
+              <span className="col-span-2 mt-1 flex items-center gap-2 text-xs text-tenue sm:hidden">
+                <ChipDestino d={r.destino} />{r.categoria}
               </span>
             </li>
           ),
@@ -138,4 +138,9 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
       </ul>
     </>
   );
+}
+
+function ChipDestino({ d }: { d: Regla["destino"] }) {
+  const color = d === "compartido" ? "bg-compartido/15 text-compartido" : d === "preguntar" ? "bg-acento/15 text-acento" : "bg-serie-personal/15 text-serie-personal";
+  return <span className={`chip ${color}`}>{DESTINOS[d]}</span>;
 }

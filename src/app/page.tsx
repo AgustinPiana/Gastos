@@ -1,17 +1,26 @@
+import { ChevronLeft, ChevronRight, Lightbulb, Repeat, Tags, Upload } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GraficoCategorias, GraficoMeses } from "@/components/graficos";
-import { armarDashboard, nombreVisible, type Comparacion } from "@/lib/analisis";
+import { ChipVariacion, plata } from "@/components/ui";
+import { armarDashboard, nombreVisible } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
-import { movimientosParaAnalisis } from "@/lib/repositorio";
+import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const nombreMes = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
+/** Color de cada grupo: un punto al lado del nombre, nunca el texto. */
+const COLOR_GRUPO: Record<Grupo, string> = {
+  fijos: "bg-serie-personal",
+  esenciales: "bg-serie-compartido",
+  gustos: "bg-marca",
+  impuestos: "bg-acento",
+  otros: "bg-tenue",
+};
 
 export default function Inicio({ searchParams }: PageProps<"/">) {
   return (
@@ -21,29 +30,19 @@ export default function Inicio({ searchParams }: PageProps<"/">) {
   );
 }
 
-/** "+12 % contra tu promedio" — subir el gasto es lo que hay que mirar, así que va en el color de acento. */
-function Variacion({ c, corta = false }: { c: Comparacion; corta?: boolean }) {
-  if (c.variacion === null || c.promedio === null) return <span className="text-tenue">sin meses para comparar</span>;
-  const v = Math.round(c.variacion * 100);
-  const texto = v === 0 ? "igual que" : `${v > 0 ? "+" : ""}${v} %`;
-  return (
-    <span className={v > 5 ? "text-acento" : "text-tenue"}>
-      {texto}
-      {!corta && <span className="text-tenue"> contra tu promedio de {plata(c.promedio)}</span>}
-    </span>
-  );
-}
-
 async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
   const { mes } = await searchParams;
-  const d = armarDashboard(await movimientosParaAnalisis(), typeof mes === "string" ? mes : undefined);
+  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(), contarSinCategoria()]);
+  const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined);
 
   if (!d) {
     return (
-      <p className="mt-10 text-lg">
-        Todavía no hay gastos cargados. <Link href="/importar" className="underline underline-offset-4">Importá los resúmenes del mes →</Link>
-      </p>
+      <div className="panel mt-6 flex flex-col items-start gap-4 lg:mt-0">
+        <h1 className="text-2xl font-semibold">Todavía no hay gastos cargados</h1>
+        <p className="text-sm text-tenue">Subí los resúmenes del mes y Linguini arma el resto.</p>
+        <Link href="/importar" className="btn"><Upload className="size-4" />Importar resúmenes</Link>
+      </div>
     );
   }
 
@@ -51,150 +50,186 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const anterior = d.meses[i - 1]?.periodo;
   const siguiente = d.meses[i + 1]?.periodo;
   const grupos: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+  const maxGrupo = Math.max(1, ...grupos.map((g) => d.grupos[g].actual));
 
   return (
-    <div className="space-y-16">
-      {/* Mes y número principal */}
-      <section className="mt-6">
-        <div className="flex items-baseline gap-4 text-sm text-tenue">
-          {anterior ? <Link href={`/?mes=${anterior}`} className="hover:text-tinta" aria-label="Mes anterior">←</Link> : <span className="opacity-30">←</span>}
-          <h1 className="text-xl font-semibold capitalize tracking-tight text-tinta">{nombreMes(d.periodo)}</h1>
-          {siguiente ? <Link href={`/?mes=${siguiente}`} className="hover:text-tinta" aria-label="Mes siguiente">→</Link> : <span className="opacity-30">→</span>}
+    <div className="space-y-4">
+      {/* Mes */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
+        <div className="flex items-center gap-1">
+          <FlechaMes href={anterior && `/?mes=${anterior}`} etiqueta="Mes anterior"><ChevronLeft className="size-5" /></FlechaMes>
+          <h1 className="min-w-44 text-center text-xl font-semibold capitalize tracking-tight sm:text-2xl">{nombreMes(d.periodo)}</h1>
+          <FlechaMes href={siguiente && `/?mes=${siguiente}`} etiqueta="Mes siguiente"><ChevronRight className="size-5" /></FlechaMes>
         </div>
-        {d.mes.faltan.length > 0 && (
-          <p className="mt-2 text-sm text-acento">
-            Mes incompleto: falta {d.mes.faltan.map((f) => NOMBRES_FUENTE[f]).join(" y ")}.{" "}
-            <Link href="/importar" className="underline underline-offset-4">Importar</Link>
-          </p>
-        )}
+        <Link href="/importar" className="btn-sec"><Upload className="size-4" />Importar</Link>
+      </div>
 
-        <p className="mt-6 text-sm text-tenue">Gastaste</p>
-        <p className="cifra text-5xl font-semibold tracking-tight">{plata(d.total.actual)}</p>
-        <p className="mt-2 text-sm"><Variacion c={d.total} /></p>
-
-        <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4 text-sm">
-          <div>
-            <dt className="text-tenue">Personal</dt>
-            <dd className="cifra text-lg">{plata(d.mes.personal)}</dd>
-          </div>
-          <div>
-            <dt className="text-tenue">Tu parte de lo compartido</dt>
-            <dd className="cifra text-lg">{plata(d.mes.compartidoMio)} <span className="text-sm text-tenue">de {plata(d.mes.compartidoTotal)}</span></dd>
-          </div>
-          <div>
-            <dt className="text-tenue">{d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"}</dt>
-            <dd className="cifra text-lg">{plata(Math.abs(d.mes.ahorro))}</dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* Fijos, esenciales, gustos */}
-      <section>
-        <h2 className="mb-4 text-sm font-medium">En qué se fue</h2>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-6 border-t border-linea pt-4 sm:grid-cols-5">
-          {grupos.filter((g) => g !== "otros" || d.grupos.otros.actual > 0).map((g) => (
-            <div key={g}>
-              <dt className="text-sm text-tenue">{GRUPOS[g]}</dt>
-              <dd className="cifra text-xl">{plata(d.grupos[g].actual)}</dd>
-              <dd className="text-xs"><Variacion c={d.grupos[g]} corta /></dd>
-            </div>
-          ))}
-        </dl>
-        {d.grupos.otros.actual > 0 && (
-          <p className="mt-3 text-xs text-tenue">
-            “Sin categoría” son gastos que quedaron en Otros: clasificarlos mejora la comparación.
-          </p>
-        )}
-      </section>
-
-      {/* Evolución */}
-      <section>
-        <h2 className="mb-6 text-sm font-medium">Mes a mes</h2>
-        <GraficoMeses
-          meses={d.meses.slice(-12).map((m) => ({ periodo: m.periodo, personal: m.personal, compartidoMio: m.compartidoMio, faltan: m.faltan }))}
-          seleccionado={d.periodo}
-        />
-      </section>
-
-      {/* Categorías + sugerencias */}
-      <section className="grid grid-cols-1 gap-16 lg:grid-cols-[3fr_2fr]">
-        <div className="min-w-0">
-          <h2 className="mb-4 text-sm font-medium">Por categoría</h2>
-          <GraficoCategorias categorias={d.categorias} />
+      {(d.mes.faltan.length > 0 || sinCategoria > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {d.mes.faltan.length > 0 && (
+            <Link href="/importar" className="chip bg-acento/15 py-1.5 text-acento hover:bg-acento/25">
+              <Upload className="size-3.5" />Mes incompleto: falta {d.mes.faltan.map((f) => NOMBRES_FUENTE[f]).join(" y ")}
+            </Link>
+          )}
+          {sinCategoria > 0 && (
+            <Link href="/movimientos?mes=todos&sin=1" className="chip bg-marca/15 py-1.5 text-marca hover:bg-marca/25">
+              <Tags className="size-3.5" />{sinCategoria} gasto{sinCategoria === 1 ? "" : "s"} sin categoría · clasificar
+            </Link>
+          )}
         </div>
-        <div className="min-w-0">
-          <h2 className="mb-4 text-sm font-medium">Para ahorrar</h2>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Número principal */}
+        <section className="panel min-w-0 lg:col-span-2">
+          <p className="text-sm text-tenue">Gastaste</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="cifra text-4xl font-semibold tracking-tight sm:text-6xl">{plata(d.total.actual)}</p>
+            <ChipVariacion variacion={d.total.variacion} grande />
+          </div>
+          {d.total.promedio !== null && <p className="mt-2 text-sm text-tenue">Tu promedio es {plata(d.total.promedio)} por mes.</p>}
+          <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Dato color="bg-serie-personal" rotulo="Personal" valor={plata(d.mes.personal)} />
+            <Dato color="bg-serie-compartido" rotulo="Tu parte de lo compartido" valor={plata(d.mes.compartidoMio)} extra={`de ${plata(d.mes.compartidoTotal)}`} />
+            <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))} />
+          </dl>
+        </section>
+
+        {/* Grupos */}
+        <section className="panel min-w-0">
+          <h2 className="titulo-panel">En qué se fue</h2>
+          <ul className="space-y-4">
+            {grupos.filter((g) => g !== "otros" || d.grupos.otros.actual > 0).map((g) => (
+              <li key={g}>
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-2"><i className={`size-2 rounded-full ${COLOR_GRUPO[g]}`} />{GRUPOS[g]}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="cifra font-medium">{plata(d.grupos[g].actual)}</span>
+                    {g !== "otros" && <ChipVariacion variacion={d.grupos[g].variacion} />}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-full bg-superficie-2">
+                  <div className={`h-full rounded-full ${COLOR_GRUPO[g]}`} style={{ width: `${(d.grupos[g].actual / maxGrupo) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Evolución */}
+        <section className="panel min-w-0 lg:col-span-2">
+          <h2 className="titulo-panel">Mes a mes</h2>
+          <GraficoMeses
+            meses={d.meses.slice(-12).map((m) => ({ periodo: m.periodo, personal: m.personal, compartidoMio: m.compartidoMio, faltan: m.faltan }))}
+            seleccionado={d.periodo}
+          />
+        </section>
+
+        {/* Sugerencias */}
+        <section className="panel min-w-0">
+          <h2 className="titulo-panel">Para ahorrar</h2>
           {d.sugerencias.length === 0 ? (
             <p className="text-sm text-tenue">Nada fuera de lo común este mes.</p>
           ) : (
-            <ol className="space-y-5">
+            <ol className="space-y-4">
               {d.sugerencias.map((s) => (
-                <li key={s.titulo} className="border-l-2 border-acento pl-4">
-                  <p className="font-medium">{s.titulo}</p>
-                  <p className="mt-1 text-sm text-tenue">{s.detalle}</p>
+                <li key={s.titulo} className="flex gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-acento/15 text-acento"><Lightbulb className="size-4" /></span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{s.titulo}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-tenue">{s.detalle}</p>
+                  </div>
                 </li>
               ))}
             </ol>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* Comercios + recurrentes */}
-      <section className="grid grid-cols-1 gap-16 lg:grid-cols-2">
-        <div className="min-w-0">
-          <h2 className="mb-4 text-sm font-medium">Dónde más gastaste</h2>
-          <table className="w-full text-sm">
-            <tbody>
-              {d.comercios.map((c) => (
-                <tr key={c.comercio} className="border-b border-linea/60">
-                  <td className="py-2">{c.descripcion}</td>
-                  <td className="py-2 text-right text-tenue">{c.veces > 1 ? `${c.veces} veces` : ""}</td>
-                  <td className="cifra py-2 pl-4 text-right">{plata(c.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="min-w-0">
-          <h2 className="mb-1 text-sm font-medium">Se repiten todos los meses</h2>
-          <p className="mb-3 text-xs text-tenue">Mismo comercio y monto parecido en al menos 2 de los últimos 4 meses. Lo que te toca a vos, por mes.</p>
-          <table className="w-full text-sm">
-            <tbody>
-              {d.recurrentes.slice(0, 10).map((r) => (
-                <tr key={r.comercio} className="border-b border-linea/60">
-                  <td className="py-2">{r.descripcion}</td>
-                  <td className="py-2 text-right text-tenue">{r.categoria}</td>
-                  <td className="cifra py-2 pl-4 text-right">{plata(r.mensual)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* Categorías */}
+        <section className="panel min-w-0 lg:col-span-2">
+          <h2 className="titulo-panel">Por categoría</h2>
+          <GraficoCategorias categorias={d.categorias} />
+        </section>
+
+        {/* Recurrentes */}
+        <section className="panel min-w-0">
+          <h2 className="titulo-panel flex items-center gap-2"><Repeat className="size-4 text-marca" />Se repiten todos los meses</h2>
+          <ul className="text-sm">
+            {d.recurrentes.slice(0, 8).map((r) => (
+              <li key={r.comercio} className="fila-tabla flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block truncate">{r.descripcion}</span>
+                  <span className="block text-xs text-tenue">{r.categoria}</span>
+                </span>
+                <span className="cifra">{plata(r.mensual)}</span>
+              </li>
+            ))}
+          </ul>
           {d.recurrentes.length > 0 && (
-            <p className="mt-3 text-sm">
-              Suman <span className="cifra font-medium">{plata(d.recurrentes.reduce((s, r) => s + r.mensual, 0))}</span> por mes.
+            <p className="mt-3 flex justify-between rounded-xl bg-superficie-2 px-3 py-2.5 text-sm">
+              <span className="text-tenue">Por mes</span>
+              <span className="cifra font-semibold">{plata(d.recurrentes.reduce((s, r) => s + r.mensual, 0))}</span>
             </p>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* Últimos */}
-      <section>
-        <h2 className="mb-4 text-sm font-medium">Últimos gastos</h2>
-        <table className="w-full max-w-3xl text-sm">
-          <tbody>
-            {d.ultimos.map((f, n) => (
-              <tr key={`${f.fecha}-${n}`} className="border-b border-linea/60">
-                <td className="cifra py-2 pr-4 text-tenue">{fechaCorta(f.fecha)}</td>
-                <td className="py-2">{nombreVisible(f.comercio)}</td>
-                <td className={`py-2 text-xs ${f.destino === "compartido" ? "text-compartido" : "text-tenue"}`}>
-                  {f.destino === "compartido" ? "Compartido" : f.categoria}
-                </td>
-                <td className="cifra py-2 pl-4 text-right">{plata(f.montoArs)}</td>
-              </tr>
+        {/* Comercios */}
+        <section className="panel min-w-0">
+          <h2 className="titulo-panel">Dónde más gastaste</h2>
+          <ol className="text-sm">
+            {d.comercios.map((c, n) => (
+              <li key={c.comercio} className="fila-tabla flex items-center gap-3 py-2.5">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-superficie-2 text-xs text-tenue">{n + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{c.descripcion}</span>
+                  {c.veces > 1 && <span className="block text-xs text-tenue">{c.veces} veces</span>}
+                </span>
+                <span className="cifra">{plata(c.total)}</span>
+              </li>
             ))}
-          </tbody>
-        </table>
-      </section>
+          </ol>
+        </section>
+
+        {/* Últimos */}
+        <section className="panel min-w-0 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Últimos gastos</h2>
+            <Link href="/movimientos" className="text-xs font-medium text-marca hover:underline">Ver todos</Link>
+          </div>
+          <ul className="text-sm">
+            {d.ultimos.map((f, n) => (
+              <li key={`${f.fecha}-${n}`} className="fila-tabla flex items-center gap-3 py-2.5">
+                <span className="cifra w-11 shrink-0 text-xs text-tenue">{fechaCorta(f.fecha)}</span>
+                <span className="min-w-0 flex-1 truncate">{nombreVisible(f.comercio)}</span>
+                {f.destino === "compartido" ? (
+                  <span className="chip bg-compartido/15 text-compartido">Compartido</span>
+                ) : (
+                  <span className="hidden text-xs text-tenue sm:inline">{f.categoria}</span>
+                )}
+                <span className="cifra w-24 text-right">{plata(f.montoArs)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function FlechaMes({ href, etiqueta, children }: { href?: string; etiqueta: string; children: React.ReactNode }) {
+  return href ? (
+    <Link href={href} aria-label={etiqueta} className="grid size-9 place-items-center rounded-full bg-superficie text-tenue hover:bg-superficie-2 hover:text-tinta">{children}</Link>
+  ) : (
+    <span className="grid size-9 place-items-center rounded-full text-tenue/30">{children}</span>
+  );
+}
+
+function Dato({ color, rotulo, valor, extra }: { color: string; rotulo: string; valor: string; extra?: string }) {
+  return (
+    <div className="rounded-xl bg-superficie-2 px-4 py-3">
+      <dt className="flex items-center gap-2 text-xs text-tenue"><i className={`size-2 rounded-full ${color}`} />{rotulo}</dt>
+      <dd className="cifra mt-1 text-lg font-semibold">{valor}</dd>
+      {extra && <dd className="text-xs text-tenue">{extra}</dd>}
     </div>
   );
 }

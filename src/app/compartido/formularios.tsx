@@ -4,9 +4,9 @@ import { useActionState, useTransition } from "react";
 import { LISTA_CATEGORIAS } from "@/lib/categorias";
 import { cargarGasto, importarPlanilla, saldar } from "./acciones";
 
-const campo = "mt-1 block w-full border-b border-linea bg-transparent py-1.5 outline-none focus:border-tinta";
-const etiqueta = "block text-xs text-tenue";
-const boton = "text-sm font-medium underline underline-offset-4 disabled:opacity-50";
+const campo = "campo";
+const etiqueta = "etiqueta";
+const boton = "btn";
 
 export function BotonSaldar() {
   const [enviando, empezar] = useTransition();
@@ -18,7 +18,7 @@ export function BotonSaldar() {
       }}
       className={`mt-6 ${boton}`}
     >
-      {enviando ? "Guardando…" : "Saldamos →"}
+      {enviando ? "Guardando…" : "Saldamos"}
     </button>
   );
 }
@@ -31,7 +31,7 @@ const hoy = () => {
 export function FormularioGasto({ apodo }: { apodo: string }) {
   const [res, accion, enviando] = useActionState(cargarGasto, null);
   return (
-    <form action={accion} className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+    <form action={accion} className="grid grid-cols-2 gap-x-3 gap-y-4 text-sm">
       <label className="col-span-2">
         <span className={etiqueta}>Qué</span>
         <input name="descripcion" required placeholder="Verdulería, regalo para…" className={campo} />
@@ -65,8 +65,8 @@ export function FormularioGasto({ apodo }: { apodo: string }) {
           {LISTA_CATEGORIAS.filter((c) => c !== "Impuestos y comisiones").map((c) => <option key={c}>{c}</option>)}
         </select>
       </label>
-      <div className="col-span-2 flex items-baseline gap-4">
-        <button disabled={enviando} className={boton}>{enviando ? "Guardando…" : "Cargar →"}</button>
+      <div className="col-span-2 flex flex-wrap items-center gap-4 pt-1">
+        <button disabled={enviando} className={boton}>{enviando ? "Guardando…" : "Cargar gasto"}</button>
         {res && <span className={`text-xs ${res.ok ? "text-compartido" : "text-acento"}`}>{res.ok ? res.mensaje : res.error}</span>}
       </div>
     </form>
@@ -76,7 +76,7 @@ export function FormularioGasto({ apodo }: { apodo: string }) {
 export function FormularioPlanilla() {
   const [res, accion, enviando] = useActionState(importarPlanilla, null);
   return (
-    <form action={accion} className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+    <form action={accion} className="grid grid-cols-2 gap-x-3 gap-y-4 text-sm">
       <label className="col-span-2">
         <span className={etiqueta}>Link de la planilla</span>
         <input name="link" required placeholder="https://docs.google.com/spreadsheets/d/…" className={campo} />
@@ -97,8 +97,8 @@ export function FormularioPlanilla() {
         <span className={etiqueta}>Saldo en dólares (opcional)</span>
         <input name="usd" inputMode="decimal" placeholder="105 a tu favor; −105 en contra" className={`cifra ${campo}`} />
       </label>
-      <div className="col-span-2 flex items-baseline gap-4">
-        <button disabled={enviando} className={boton}>{enviando ? "Leyendo la planilla…" : "Importar →"}</button>
+      <div className="col-span-2 flex flex-wrap items-center gap-4 pt-1">
+        <button disabled={enviando} className={boton}>{enviando ? "Leyendo la planilla…" : "Importar planilla"}</button>
         {res && <span className={`text-xs ${res.ok ? "text-compartido" : "text-acento"}`}>{res.ok ? res.mensaje : res.error}</span>}
       </div>
     </form>

@@ -1,23 +1,25 @@
+import { Search, Tags } from "lucide-react";
 import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Encabezado, plata } from "@/components/ui";
 import { apodoPareja } from "@/lib/config";
 import { listarMovimientos, periodosCargados } from "@/lib/repositorio";
+import { InterruptorAprender, ProveedorAprender } from "./aprender";
 import { FilaMovimiento } from "./fila";
 
 export const metadata = { title: "Movimientos · Linguini" };
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const nombreMes = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 
 export default function Movimientos({ searchParams }: PageProps<"/movimientos">) {
   return (
     <>
-      <h1 className="mt-6 mb-2 text-3xl font-semibold tracking-tight">Movimientos</h1>
-      <p className="mb-8 max-w-2xl text-sm text-tenue">
-        Todo lo guardado. Corregí destino, categoría o reparto acá; para que el cambio se repita la próxima vez, creá una regla.
-      </p>
+      <Encabezado
+        titulo="Movimientos"
+        bajada="Todo lo guardado. Cambiá destino, reparto o categoría tocando cada valor."
+      />
       <Suspense fallback={<p className="text-tenue">Cargando…</p>}>
         <Lista searchParams={searchParams} />
       </Suspense>
@@ -34,68 +36,87 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
   const q = texto(sp.q)?.trim() || undefined;
   const destino = texto(sp.destino) === "personal" || texto(sp.destino) === "compartido" ? (texto(sp.destino) as "personal" | "compartido") : undefined;
   const sin = texto(sp.sin) === "1";
-  // por defecto, el último mes; con búsqueda de texto, todos
+  // por defecto, el último mes; con búsqueda o "sin categoría", todos
   const mes = texto(sp.mes) ?? (q || sin ? "todos" : periodos[0]);
   const filas = await listarMovimientos({ periodo: mes === "todos" ? undefined : mes, texto: q, destino, soloSinCategoria: sin });
   const gastos = filas.filter((f) => f.tipo === "gasto" || f.tipo === "reintegro" || f.tipo === "impuesto");
   const total = gastos.reduce((s, f) => s + f.montoArs, 0);
+  const apodo = apodoPareja();
+
+  const hayOtros = filas.some((f) => (f.tipo === "gasto" || f.tipo === "reintegro") && (f.categoria ?? "Otros") === "Otros");
 
   return (
-    <>
-      <form className="mb-8 flex flex-wrap items-end gap-x-6 gap-y-3 text-sm">
-        <label>
-          <span className="block text-xs text-tenue">Mes</span>
-          <select name="mes" defaultValue={mes} className="mt-1 border-b border-linea bg-transparent py-1.5 outline-none focus:border-tinta">
+    <ProveedorAprender>
+    <div className="space-y-4">
+      <form className="panel flex flex-wrap items-end gap-3 !py-4 text-sm">
+        <label className="w-40">
+          <span className="etiqueta">Mes</span>
+          <select name="mes" defaultValue={mes} className="campo">
             <option value="todos">Todos</option>
             {periodos.map((p) => <option key={p} value={p}>{nombreMes(p)}</option>)}
           </select>
         </label>
-        <label>
-          <span className="block text-xs text-tenue">Destino</span>
-          <select name="destino" defaultValue={destino ?? ""} className="mt-1 border-b border-linea bg-transparent py-1.5 outline-none focus:border-tinta">
+        <label className="w-36">
+          <span className="etiqueta">Destino</span>
+          <select name="destino" defaultValue={destino ?? ""} className="campo">
             <option value="">Todos</option>
             <option value="personal">Personal</option>
             <option value="compartido">Compartido</option>
           </select>
         </label>
-        <label className="min-w-48 flex-1 sm:max-w-xs">
-          <span className="block text-xs text-tenue">Buscar</span>
-          <input name="q" defaultValue={q} placeholder="Comercio o descripción" className="mt-1 block w-full border-b border-linea bg-transparent py-1.5 outline-none focus:border-tinta" />
+        <label className="min-w-48 flex-1">
+          <span className="etiqueta">Buscar</span>
+          <span className="relative block">
+            <Search className="pointer-events-none absolute top-1/2 left-3 mt-0.5 size-4 -translate-y-1/2 text-tenue" />
+            <input name="q" defaultValue={q} placeholder="Comercio o descripción" className="campo pl-9" />
+          </span>
         </label>
-        <label className="flex items-center gap-2 py-1.5">
-          <input type="checkbox" name="sin" value="1" defaultChecked={sin} />
-          Solo sin categoría
+        <label className="flex h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-superficie-2 px-3">
+          <input type="checkbox" name="sin" value="1" defaultChecked={sin} className="accent-marca" />
+          Sin categoría
         </label>
-        <button className="py-1.5 font-medium underline underline-offset-4">Filtrar</button>
-        {(q || destino || sin || texto(sp.mes)) && <Link href="/movimientos" className="py-1.5 text-tenue hover:text-tinta">Limpiar</Link>}
+        <button className="btn h-[38px]">Filtrar</button>
+        {(q || destino || sin || texto(sp.mes)) && <Link href="/movimientos" className="btn-sec h-[38px]">Limpiar</Link>}
       </form>
 
-      <p className="mb-3 text-sm text-tenue">
-        {filas.length === 1000 ? "Los primeros 1000" : filas.length} movimientos
-        {gastos.length > 0 && <> · gastos por <span className="cifra text-tinta">{plata(total)}</span></>}
-      </p>
+      {hayOtros && (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-marca/10 px-5 py-4 text-sm">
+          <Tags className="size-4 shrink-0 text-marca" />
+          <p className="min-w-60 flex-1">
+            Elegí la categoría de los que están en <b className="text-marca">Otros</b>. Con «Aprender comercios», Linguini recuerda cada comercio
+            y acomoda los demás gastos iguales, ahora y en las próximas importaciones.
+          </p>
+          <InterruptorAprender />
+        </div>
+      )}
 
-      {filas.length === 0 ? (
-        <p className="text-sm text-tenue">No hay movimientos con ese filtro.</p>
-      ) : (
-        <div>
+      <section className="panel !px-3 sm:!px-5">
+        <p className="mb-2 px-2 text-sm text-tenue">
+          {filas.length === 1000 ? "Los primeros 1000" : filas.length} movimientos
+          {gastos.length > 0 && <> · gastos por <span className="cifra font-medium text-tinta">{plata(total)}</span></>}
+        </p>
+        {filas.length === 0 ? (
+          <p className="px-2 py-6 text-sm text-tenue">{sin ? "No queda nada sin categoría. 🎉" : "No hay movimientos con ese filtro."}</p>
+        ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-linea text-left text-xs text-tenue">
-                <th className="py-2 pr-3 font-normal">Fecha</th>
-                <th className="py-2 pr-3 font-normal">Comercio</th>
-                <th className="hidden py-2 pr-3 font-normal md:table-cell">Destino</th>
-                <th className="hidden py-2 pr-3 font-normal md:table-cell">Categoría</th>
-                <th className="py-2 text-right font-normal">Monto</th>
-                <th className="py-2 pl-2 font-normal"><span className="sr-only">Acciones</span></th>
+              <tr className="text-left text-xs text-tenue">
+                <th className="px-2 py-2 font-medium">Fecha</th>
+                <th className="px-2 py-2 font-medium">Comercio</th>
+                <th className="hidden px-2 py-2 font-medium md:table-cell">Destino</th>
+                <th className="hidden px-2 py-2 font-medium md:table-cell">Categoría</th>
+                <th className="px-2 py-2 text-right font-medium">Monto</th>
+                <th className="py-2 font-medium"><span className="sr-only">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
-              {filas.map((f) => <FilaMovimiento key={f.id} m={f} apodo={apodoPareja()} />)}
+              {/* la key cambia con la clasificación: si una regla corrige la fila desde otra, se redibuja */}
+              {filas.map((f) => <FilaMovimiento key={`${f.id}|${f.destino}|${f.categoria}|${f.parteMia}`} m={f} apodo={apodo} />)}
             </tbody>
           </table>
-        </div>
-      )}
-    </>
+        )}
+      </section>
+    </div>
+    </ProveedorAprender>
   );
 }

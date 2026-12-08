@@ -41,4 +41,7 @@ export const ESQUEMA = [
     creada_en     timestamptz NOT NULL DEFAULT now(),
     UNIQUE NULLS NOT DISTINCT (patron, coincidencia, fuente)
   )`,
+  // 2026-12: "Mascota" pasa a llamarse "Gatos"
+  `UPDATE movimientos SET categoria = 'Gatos' WHERE categoria = 'Mascota'`,
+  `UPDATE reglas SET categoria = 'Gatos' WHERE categoria = 'Mascota'`,
 ];

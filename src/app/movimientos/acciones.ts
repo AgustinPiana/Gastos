@@ -3,22 +3,42 @@
 import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
-import { actualizarMovimiento, quitarMovimientoManual, type CambioMovimiento } from "@/lib/repositorio";
+import {
+  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, quitarMovimientoManual, type CambioMovimiento,
+} from "@/lib/repositorio";
 
 const revalidar = () => {
   revalidatePath("/movimientos");
   revalidatePath("/compartido");
+  revalidatePath("/reglas");
   revalidatePath("/");
 };
 
-export async function corregirMovimiento(id: string, c: CambioMovimiento): Promise<void> {
+/**
+ * Corrige un movimiento. Con `recordar`, además aprende el comercio como regla
+ * y acomoda los demás gastos guardados del mismo comercio.
+ */
+export async function corregirMovimiento(id: string, c: CambioMovimiento, recordar = false): Promise<number> {
   await exigirAcceso();
   if (c.destino && c.destino !== "personal" && c.destino !== "compartido") throw new Error("Destino inválido");
   if (c.categoria && !esCategoria(c.categoria)) throw new Error("Categoría inválida");
   if (c.parteMia !== undefined && !(c.parteMia >= 0 && c.parteMia <= 100)) throw new Error("Parte inválida");
   if (c.pagadoPor && c.pagadoPor !== "yo" && c.pagadoPor !== "pareja") throw new Error("Pagador inválido");
   await actualizarMovimiento(id, c);
+
+  let otros = 0;
+  const m = recordar && c.categoria && esCategoria(c.categoria) ? await comercioYDestino(id) : null;
+  if (m?.comercio && c.categoria && esCategoria(c.categoria)) {
+    const regla = {
+      patron: m.comercio, coincidencia: "contiene" as const, fuente: null,
+      destino: m.destino ?? "personal", categoria: c.categoria, origen: "aprendida" as const,
+    };
+    await guardarReglas([regla]);
+    // a los ya guardados solo se les cambia la categoría: el destino de cada uno queda como está
+    otros = Math.max(0, (await aplicarReglaAGuardados({ ...regla, destino: "preguntar" })) - 1);
+  }
   revalidar();
+  return otros;
 }
 
 export async function quitarManual(id: string): Promise<void> {

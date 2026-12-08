@@ -1,11 +1,13 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { nombreVisible } from "@/lib/analisis";
 import { LISTA_CATEGORIAS } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
 import { corregirMovimiento, quitarManual } from "./acciones";
+import { useAprender } from "./aprender";
 
 const plata = (n: number, moneda = "ARS") =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, maximumFractionDigits: moneda === "ARS" ? 0 : 2 }).format(n);
@@ -18,21 +20,21 @@ const OTROS_TIPOS: Partial<Record<TipoMovimiento, string>> = {
   ahorro: "Ahorro",
 };
 
-const selector = "max-w-full border-b border-transparent bg-transparent outline-none hover:border-linea focus:border-tinta disabled:text-tenue";
-
 export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: string }) {
   const [d, setD] = useState(m);
   const [guardando, empezar] = useTransition();
   const [error, setError] = useState(false);
   const [quitado, setQuitado] = useState(false);
+  const siempre = useAprender();
+  const sinCategoria = (m.categoria ?? "Otros") === "Otros";
 
-  const cambiar = (c: CambioMovimiento) => {
+  const cambiar = (c: CambioMovimiento, recordar = false) => {
     const anterior = d;
     setD({ ...d, ...c });
     setError(false);
     empezar(async () => {
       try {
-        await corregirMovimiento(m.id, c);
+        await corregirMovimiento(m.id, c, recordar);
       } catch {
         setD(anterior);
         setError(true);
@@ -42,80 +44,78 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
 
   if (quitado) return null;
   const esGasto = m.tipo === "gasto" || m.tipo === "reintegro" || m.tipo === "impuesto";
-  const destinoUI = (
-    <>
-      {esGasto ? (
-          <>
-            <select
-              aria-label="Destino" value={d.destino ?? "personal"}
-              onChange={(e) => {
-                const destino = e.target.value as "personal" | "compartido";
-                cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor: "yo" });
-              }}
-              className={`${selector} ${d.destino === "compartido" ? "text-compartido" : ""}`}
-            >
-              <option value="personal">Personal</option>
-              <option value="compartido">Compartido</option>
-            </select>
-            {d.destino === "compartido" && (
-              <select
-                aria-label="Reparto" value={d.parteMia}
-                onChange={(e) => cambiar({ parteMia: Number(e.target.value) })}
-                className={`block text-xs text-tenue ${selector}`}
-              >
-                <option value={50}>mitad cada uno</option>
-                <option value={0}>todo de {apodo}</option>
-                {![50, 0].includes(d.parteMia) && <option value={d.parteMia}>tu parte {d.parteMia} %</option>}
-              </select>
-            )}
-          </>
-        ) : (
-          <span className="text-tenue">{OTROS_TIPOS[m.tipo] ?? m.tipo}</span>
-        )}
-    </>
+  const compartido = d.destino === "compartido";
+
+  const destinoUI = esGasto ? (
+    <span className="inline-flex flex-col items-start">
+      <select
+        aria-label="Destino" value={d.destino ?? "personal"}
+        onChange={(e) => {
+          const destino = e.target.value as "personal" | "compartido";
+          cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor: "yo" });
+        }}
+        className={`sel font-medium ${compartido ? "text-compartido" : "text-serie-personal"}`}
+      >
+        <option value="personal">Personal</option>
+        <option value="compartido">Compartido</option>
+      </select>
+      {compartido && (
+        <select aria-label="Reparto" value={d.parteMia} onChange={(e) => cambiar({ parteMia: Number(e.target.value) })} className="sel text-xs text-tenue">
+          <option value={50}>mitad cada uno</option>
+          <option value={0}>todo de {apodo}</option>
+          {![50, 0].includes(d.parteMia) && <option value={d.parteMia}>tu parte {d.parteMia} %</option>}
+        </select>
+      )}
+    </span>
+  ) : (
+    <span className="chip bg-superficie-2 text-tenue">{OTROS_TIPOS[m.tipo] ?? m.tipo}</span>
   );
+
   const categoriaUI = esGasto && (
-          <select
-            aria-label="Categoría" value={d.categoria ?? "Otros"} disabled={m.tipo === "impuesto"}
-            onChange={(e) => cambiar({ categoria: e.target.value })}
-            className={`${selector} ${(d.categoria ?? "Otros") === "Otros" ? "text-acento" : ""}`}
-          >
-            {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        );
+    <span className="inline-flex flex-col items-start">
+      <select
+        aria-label="Categoría" value={d.categoria ?? "Otros"} disabled={m.tipo === "impuesto"}
+        onChange={(e) => cambiar({ categoria: e.target.value }, sinCategoria && siempre && !!m.comercio)}
+        className={`sel ${(d.categoria ?? "Otros") === "Otros" ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
+      >
+        {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+      </select>
+    </span>
+  );
 
   return (
-    <tr className={`border-b border-linea/60 align-top ${guardando ? "opacity-60" : ""}`}>
-      <td className="cifra py-2 pr-3 text-tenue">{fechaCorta(m.fecha)}</td>
-      <td className="py-2 pr-3">
-        {nombreVisible(m.comercio) || m.descripcion}
+    <tr className={`fila-tabla align-top transition-opacity ${guardando ? "opacity-50" : ""}`}>
+      <td className="cifra px-2 py-3 text-xs text-tenue">{fechaCorta(m.fecha)}</td>
+      <td className="px-2 py-3">
+        <span className="font-medium">{nombreVisible(m.comercio) || m.descripcion}</span>
         <span className="block text-xs text-tenue">
           {NOMBRES_FUENTE[m.fuente]}
           {m.descripcion.toLowerCase() !== m.comercio && ` · ${m.descripcion}`}
         </span>
         {error && <span className="block text-xs text-acento">No se pudo guardar.</span>}
-        <span className="mt-1 flex flex-wrap items-start gap-x-4 md:hidden">
-          <span>{destinoUI}</span>
+        <span className="mt-1.5 -ml-1.5 flex flex-wrap items-start gap-x-2 gap-y-1 md:hidden">
+          {destinoUI}
           {categoriaUI}
         </span>
       </td>
-      <td className="hidden py-2 pr-3 md:table-cell">{destinoUI}</td>
-      <td className="hidden py-2 pr-3 md:table-cell">{categoriaUI}</td>
-      <td className={`cifra py-2 text-right ${m.monto < 0 ? "text-compartido" : ""}`}>
-        {m.moneda === "USD" && <span className="block text-xs text-tenue">{plata(m.monto, "USD")}</span>}
+      <td className="hidden px-2 py-2 md:table-cell">{destinoUI}</td>
+      <td className="hidden px-2 py-2 md:table-cell">{categoriaUI}</td>
+      <td className={`cifra px-2 py-3 text-right font-medium ${m.monto < 0 ? "text-compartido" : ""}`}>
+        {m.moneda === "USD" && <span className="block text-xs font-normal text-tenue">{plata(m.monto, "USD")}</span>}
         {plata(m.montoArs)}
       </td>
-      <td className="py-2 pl-2 text-right">
+      <td className="py-2.5 text-right">
         {m.fuente === "manual" && (
           <button
+            aria-label="Quitar este movimiento"
             onClick={() => {
               if (!confirm("¿Quitar este movimiento cargado a mano?")) return;
               setQuitado(true);
               empezar(() => quitarManual(m.id));
             }}
-            className="text-xs text-tenue underline underline-offset-4 hover:text-acento"
+            className="grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
           >
-            Quitar
+            <Trash2 className="size-4" />
           </button>
         )}
       </td>
