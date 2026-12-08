@@ -5,12 +5,13 @@ import { GraficoCategorias, GraficoMeses } from "@/components/graficos";
 import { armarDashboard, nombreVisible, type Comparacion } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { movimientosParaAnalisis } from "@/lib/repositorio";
+import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const nombreMes = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const NOMBRES_FUENTE: Record<string, string> = { mercadopago: "Mercado Pago", santander: "Santander", macro: "Macro" };
+
 
 export default function Inicio({ searchParams }: PageProps<"/">) {
   return (

@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 const compacto = (n: number) => `$ ${new Intl.NumberFormat("es-AR", { notation: "compact", maximumFractionDigits: 1 }).format(n)}`;
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const mesCorto = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(2, 4)}`;
-const NOMBRES_FUENTE: Record<string, string> = { mercadopago: "Mercado Pago", santander: "Santander", macro: "Macro" };
+
 
 export function Leyenda() {
   return (
@@ -22,7 +23,7 @@ interface MesGrafico {
   periodo: string;
   personal: number;
   compartidoMio: number;
-  faltan: string[];
+  faltan: Fuente[];
 }
 
 /** Barras apiladas por mes. Clic en una barra: ver ese mes. */

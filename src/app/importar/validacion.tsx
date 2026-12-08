@@ -6,7 +6,7 @@ import { LISTA_CATEGORIAS, type Categoria } from "@/lib/categorias";
 import { pesos } from "@/lib/formato";
 import type { Destino } from "@/lib/reglas";
 import type { MovimientoConfirmado, ReglaNueva } from "@/lib/repositorio";
-import type { TipoMovimiento } from "@/lib/tipos";
+import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
 import { confirmarImportacion, leerArchivos, type Confirmacion, type FilaPropuesta, type Lectura } from "./acciones";
 
 interface Decision {
@@ -23,7 +23,6 @@ interface Decision {
 
 type Filtro = "revisar" | "todo" | "compartido" | "personal" | "nocuentan" | "cargados";
 
-const FUENTES = { mercadopago: "Mercado Pago", santander: "Santander", macro: "Macro" } as const;
 
 const NO_CUENTAN: Partial<Record<TipoMovimiento, string>> = {
   transferencia_propia: "A tu cuenta",
@@ -191,7 +190,7 @@ export function Validacion({ apodo }: { apodo: string }) {
           <ul className="mt-6 space-y-3 text-sm">
             {lectura.archivos.map((a) => (
               <li key={a.archivo}>
-                <span className="font-medium">{a.fuente ? FUENTES[a.fuente] : "Sin reconocer"}</span>
+                <span className="font-medium">{a.fuente ? NOMBRES_FUENTE[a.fuente] : "Sin reconocer"}</span>
                 <span className="text-tenue"> · {a.archivo.split(/[\\/]/).pop()} · {a.cantidad} movimientos</span>
                 {a.controles.map((c) => <div key={c} className="text-tenue">✓ {c}</div>)}
                 {a.advertencias.map((c) => <div key={c} className="text-acento">! {c}</div>)}
@@ -292,7 +291,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           <span>{m.descripcion}</span>
         </div>
         <div className="text-xs text-tenue">
-          {FUENTES[m.fuente]}
+          {NOMBRES_FUENTE[m.fuente]}
           {m.cuota && ` · cuota ${m.cuota.actual}/${m.cuota.total}`}
           {m.moneda === "USD" && ` · U$S ${m.monto.toLocaleString("es-AR")} a $ ${m.cambio?.tc.toLocaleString("es-AR")}${m.cambio?.estimado ? " (estimado)" : ""}`}
           {!d && ` · ${NO_CUENTAN[m.tipo] ?? m.tipo}`}

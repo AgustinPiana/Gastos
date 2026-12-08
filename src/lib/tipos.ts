@@ -1,4 +1,12 @@
-export type Fuente = "mercadopago" | "santander" | "macro";
+export type Fuente = "mercadopago" | "santander" | "macro" | "manual" | "planilla";
+
+export const NOMBRES_FUENTE: Record<Fuente, string> = {
+  mercadopago: "Mercado Pago",
+  santander: "Santander",
+  macro: "Macro",
+  manual: "Cargado a mano",
+  planilla: "Planilla vieja",
+};
 
 /**
  * Qué es el movimiento. Solo "gasto", "reintegro" e "impuesto" cuentan como gasto;

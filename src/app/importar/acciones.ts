@@ -6,7 +6,7 @@ import { esCategoria } from "@/lib/categorias";
 import { opcionesDeLectura } from "@/lib/config";
 import { procesarArchivos } from "@/lib/parsers";
 import { clasificar, type Clasificacion } from "@/lib/reglas";
-import { guardarMovimientos, guardarReglas, idsExistentes, obtenerReglas, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
+import { guardarMovimientos, guardarReglas, idsExistentes, obtenerReglas, quitarPagosManualesRepetidos, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
 import { TIPOS_QUE_SON_GASTO, type Fuente, type Movimiento } from "@/lib/tipos";
 
 export interface ArchivoLeido {
@@ -64,6 +64,8 @@ export interface Confirmacion {
   nuevos: number;
   repetidos: number;
   reglas: number;
+  /** "saldamos" cargados a mano que coincidieron con una transferencia importada */
+  saldados: number;
 }
 
 export async function confirmarImportacion(movs: MovimientoConfirmado[], reglas: ReglaNueva[]): Promise<Confirmacion> {
@@ -78,6 +80,10 @@ export async function confirmarImportacion(movs: MovimientoConfirmado[], reglas:
   }
   const { nuevos, repetidos } = await guardarMovimientos(movs);
   const n = await guardarReglas(reglas);
+  // la transferencia real reemplaza al "saldamos" cargado a mano
+  const saldados = await quitarPagosManualesRepetidos(movs);
   revalidatePath("/");
-  return { nuevos, repetidos, reglas: n };
+  revalidatePath("/compartido");
+  revalidatePath("/movimientos");
+  return { nuevos, repetidos, reglas: n, saldados };
 }
