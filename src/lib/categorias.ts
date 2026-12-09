@@ -33,6 +33,7 @@ export const CATEGORIAS = {
   "Seguros": "fijos",
   "Comida afuera y delivery": "gustos",
   "Salidas": "gustos",
+  "Kiosco": "gustos",
   "Ropa": "gustos",
   "Regalos": "gustos",
   "Viajes": "gustos",

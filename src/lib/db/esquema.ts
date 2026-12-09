@@ -50,6 +50,8 @@ export const ESQUEMA = [
   `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS nota text`,
   // 2026-12: una regla también puede ponerle nombre al gasto
   `ALTER TABLE reglas ADD COLUMN IF NOT EXISTS nombre text`,
+  // 2026-12: gastos que no cuentan. Se guarda el tipo que tenían para poder volver a contarlos
+  `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS tipo_antes text`,
   `CREATE TABLE IF NOT EXISTS migraciones (nombre text PRIMARY KEY, hecha_en timestamptz NOT NULL DEFAULT now())`,
 ];
 

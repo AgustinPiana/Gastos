@@ -19,7 +19,8 @@ export type TipoMovimiento =
   | "transferencia_propia" // entre mis cuentas, incluye el pago de tarjetas
   | "pago_pareja" // transferencias con la pareja: saldan lo compartido, no son gasto
   | "ingreso" // rendimientos, transferencias recibidas, ingresos de dinero
-  | "ahorro"; // reservas y compra/venta de dólares
+  | "ahorro" // reservas y compra/venta de dólares
+  | "excluido"; // un gasto que no cuenta (ni tuyo ni compartido: un viaje con amigos); se puede volver a contar
 
 export type Moneda = "ARS" | "USD";
 

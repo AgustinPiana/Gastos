@@ -42,11 +42,12 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
   const texto = typeof sp.q === "string" ? sp.q : "";
   const categoria = typeof sp.cat === "string" && (LISTA_CATEGORIAS as readonly string[]).includes(sp.cat) ? sp.cat : "";
   const tipo = sp.tipo === "personal" || sp.tipo === "compartido" ? sp.tipo : "";
-  const filas = (await gastosPersonales(rol, periodo, conCompartidos)).filter((f) =>
+  const sacados = sp.ver === "sacados";
+  const filas = (await gastosPersonales(rol, periodo, conCompartidos, sacados)).filter((f) =>
     coincide(texto, nombreDeGasto(f), f.descripcion, f.nota, f.referencia)
     && (!categoria || (f.categoria ?? SIN_CATEGORIA) === categoria)
     && (!tipo || (f.destino === "compartido") === (tipo === "compartido")));
-  const filtrando = Boolean(texto || categoria || tipo);
+  const filtrando = Boolean(texto || categoria || tipo || sacados);
 
   const total = filas.reduce((t, f) => t + f.monto, 0);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
@@ -57,6 +58,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
     if (texto) q.set("q", texto);
     if (categoria) q.set("cat", categoria);
     if (tipo && c) q.set("tipo", tipo);
+    if (sacados) q.set("ver", "sacados");
     return `/personales?${q}`;
   };
   const fijos: Record<string, string> = conCompartidos ? { mes: periodo, compartidos: "1" } : { mes: periodo };
@@ -77,9 +79,10 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
       </div>
 
       <Filtros
-        key={`${texto}|${categoria}|${tipo}|${periodo}|${conCompartidos}`}
+        key={`${texto}|${categoria}|${tipo}|${periodo}|${conCompartidos}|${sacados}`}
         accion="/personales" fijos={fijos} texto={texto}
         filtros={[
+          { nombre: "ver", todas: "Lo que cuenta", actual: sacados ? "sacados" : "", opciones: [{ valor: "sacados", texto: "Lo que no cuenta" }] },
           { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: LISTA_CATEGORIAS.map((c) => ({ valor: c, texto: c })) },
           ...(conCompartidos ? [{
             nombre: "tipo", todas: "Personal y compartido", actual: tipo,
@@ -89,7 +92,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
       />
 
       <section className="panel">
-        <p className="text-sm text-tenue">{filtrando ? "Gastaste en lo filtrado" : "Gastaste"}</p>
+        <p className="text-sm text-tenue">{sacados ? "No cuenta en tus gastos" : filtrando ? "Gastaste en lo filtrado" : "Gastaste"}</p>
         <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GRUPOS_ORDEN.filter((g) => (g !== "otros" && g !== "sin") || porGrupo[g] > 0).map((g) => (
@@ -108,7 +111,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
         {filas.length === 0 ? (
           <div className="flex flex-col items-start gap-3 px-2 py-4">
             {filtrando ? (
-              <p className="text-sm text-tenue">Nada con esos filtros en este mes.</p>
+              <p className="text-sm text-tenue">{sacados ? "Este mes no sacaste ningún gasto." : "Nada con esos filtros en este mes."}</p>
             ) : (
               <>
                 <p className="text-sm text-tenue">No hay gastos tuyos en este mes.</p>
@@ -142,7 +145,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                       !f.nota && esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
                     ].filter(Boolean).join(" · "),
                     categoria: f.categoria ?? SIN_CATEGORIA, compartido: f.destino === "compartido",
-                    monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual",
+                    monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual", sacado: sacados,
                   }}
                 />
               ))}

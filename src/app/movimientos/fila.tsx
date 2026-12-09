@@ -31,7 +31,8 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
 
   const cambiar = (c: CambioMovimiento, recordar = false) => {
     const anterior = d;
-    setD({ ...d, ...c });
+    const tipo = c.cuenta === false ? "excluido" : c.cuenta && d.tipo === "excluido" ? (m.tipo === "excluido" ? "gasto" : m.tipo) : d.tipo;
+    setD({ ...d, ...c, tipo });
     setError(false);
     empezar(async () => {
       try {
@@ -44,23 +45,26 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
   };
 
   if (quitado) return null;
-  const esGasto = m.tipo === "gasto" || m.tipo === "reintegro" || m.tipo === "impuesto";
+  const esGasto = ["gasto", "reintegro", "impuesto", "excluido"].includes(d.tipo);
+  const noCuenta = d.tipo === "excluido";
   const compartido = d.destino === "compartido";
 
   const destinoUI = esGasto ? (
     <span className="inline-flex flex-col items-start">
       <select
-        aria-label="Destino" value={d.destino ?? "personal"}
+        aria-label="Destino" value={noCuenta ? "nocuenta" : d.destino ?? "personal"}
         onChange={(e) => {
+          if (e.target.value === "nocuenta") return cambiar({ cuenta: false });
           const destino = e.target.value as "personal" | "compartido";
-          cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor: "yo" });
+          cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor: "yo", cuenta: true });
         }}
-        className={`sel font-medium ${compartido ? "text-compartido" : "text-serie-personal"}`}
+        className={`sel font-medium ${noCuenta ? "text-tenue" : compartido ? "text-compartido" : "text-serie-personal"}`}
       >
         <option value="personal">Personal</option>
         <option value="compartido">Compartido</option>
+        <option value="nocuenta">No cuenta</option>
       </select>
-      {compartido && (
+      {compartido && !noCuenta && (
         <select aria-label="Reparto" value={d.parteMia} onChange={(e) => cambiar({ parteMia: Number(e.target.value) })} className="sel text-xs text-tenue">
           <option value={50}>mitad cada uno</option>
           <option value={0}>todo de {apodo}</option>
@@ -101,7 +105,7 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
       </td>
       <td className="hidden px-2 py-2 md:table-cell">{destinoUI}</td>
       <td className="hidden px-2 py-2 md:table-cell">{categoriaUI}</td>
-      <td className={`cifra px-2 py-3 text-right font-medium ${m.monto < 0 ? "text-compartido" : ""}`}>
+      <td className={`cifra px-2 py-3 text-right font-medium ${noCuenta ? "text-tenue line-through" : m.monto < 0 ? "text-compartido" : ""}`}>
         {m.moneda === "USD" && <span className="block text-xs font-normal text-tenue">{plata(m.monto, "USD")}</span>}
         {plata(m.montoArs)}
       </td>

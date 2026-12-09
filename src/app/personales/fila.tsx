@@ -1,10 +1,10 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
 import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
-import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
+import { cambiarCategoria, contarGasto, quitarCargado } from "../cargar/acciones";
 
 export interface FilaPersonal {
   id: string;
@@ -19,6 +19,8 @@ export interface FilaPersonal {
   total: number;
   editable: boolean;
   borrable: boolean;
+  /** está en la lista de lo que no cuenta */
+  sacado?: boolean;
 }
 
 export const COLOR_GRUPO: Record<Grupo, string> = {
@@ -64,13 +66,22 @@ export function FilaGasto({ f }: { f: FilaPersonal }) {
       </td>
       <td className="hidden py-2.5 pr-3 md:table-cell">{selector}</td>
       <td className="hidden py-2.5 pr-3 md:table-cell"><span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span></td>
-      <td className="cifra py-2.5 text-right font-medium">{plata(f.monto)}</td>
-      <td className="w-9 py-2 text-right">
+      <td className={`cifra py-2.5 text-right font-medium ${f.sacado ? "text-tenue line-through" : ""}`}>{plata(f.monto)}</td>
+      <td className="w-[4.5rem] py-2 text-right whitespace-nowrap">
+        {f.editable && (
+          <button
+            aria-label={f.sacado ? "Volver a contar" : "Que no cuente"} title={f.sacado ? "Volver a contar" : "Que no cuente (ni tuyo ni compartido)"}
+            onClick={() => { setQuitada(true); empezar(() => contarGasto(f.id, Boolean(f.sacado))); }}
+            className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-tinta"
+          >
+            {f.sacado ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+          </button>
+        )}
         {f.borrable && (
           <button
             aria-label="Borrar" title="Borrar"
             onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?`)) { setQuitada(true); empezar(() => quitarCargado(f.id)); } }}
-            className="grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
+            className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
           >
             <Trash2 className="size-4" />
           </button>

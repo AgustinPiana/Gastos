@@ -20,6 +20,8 @@ interface Decision {
   /** La cambiaste vos en esta fila: de acá sale la regla. */
   tocada: boolean;
   recordar: boolean;
+  /** false: "No cuenta" (un viaje con amigos…): se guarda pero no suma */
+  cuenta: boolean;
 }
 
 type Filtro = "revisar" | "todo" | "compartido" | "personal" | "nocuentan" | "cargados";
@@ -45,6 +47,7 @@ function decisionInicial(f: FilaPropuesta): Decision | null {
     tocada: false,
     // Si vino de una regla "preguntar" (Coto, etc.), decidir esta vez no la cambia.
     recordar: !(revisar && reglaId !== null),
+    cuenta: true,
   };
 }
 
@@ -78,13 +81,13 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
   }
 
   /** Cambia una fila y arrastra el cambio a las demás del mismo comercio que no tocaste. */
-  function cambiar(fila: FilaPropuesta, cambio: Partial<Pick<Decision, "destino" | "categoria" | "parteMia">>) {
+  function cambiar(fila: FilaPropuesta, cambio: Partial<Pick<Decision, "destino" | "categoria" | "parteMia" | "cuenta">>) {
     setDecisiones((prev) => {
       const sig = { ...prev };
       const ajustarParte = (d: Decision): Decision =>
         cambio.destino && cambio.destino !== d.destino ? { ...d, parteMia: cambio.destino === "compartido" ? 50 : 100 } : d;
       const propia = prev[fila.mov.id];
-      sig[fila.mov.id] = { ...ajustarParte(propia), ...cambio, resuelta: true, tocada: true };
+      sig[fila.mov.id] = { ...ajustarParte(propia), ...(cambio.destino ? { cuenta: true } : {}), ...cambio, resuelta: true, tocada: true };
       if (cambio.destino || cambio.categoria) {
         for (const f of lectura?.filas ?? []) {
           const d = prev[f.mov.id];
@@ -107,7 +110,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
     const c = { revisar: 0, compartido: 0, personal: 0, nocuentan: 0, totalPersonal: 0, totalCompartido: 0 };
     for (const f of pendientes) {
       const d = decisiones[f.mov.id];
-      if (!d) { c.nocuentan++; continue; }
+      if (!d || !d.cuenta) { c.nocuentan++; continue; }
       if (!d.resuelta) c.revisar++;
       const monto = f.mov.montoArs ?? 0;
       if (d.destino === "compartido") { c.compartido++; c.totalCompartido += monto; }
@@ -121,8 +124,8 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
     if (filtro === "cargados") return lectura.filas.filter((f) => f.yaCargado);
     return pendientes.filter((f) => {
       const d = decisiones[f.mov.id];
-      if (filtro === "nocuentan") return !d;
-      if (!d) return false;
+      if (filtro === "nocuentan") return !d || !d.cuenta;
+      if (!d || !d.cuenta) return false;
       if (filtro === "revisar") return !d.resuelta;
       if (filtro === "compartido" || filtro === "personal") return d.destino === filtro;
       return true;
@@ -137,6 +140,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
         destino: d?.destino ?? null,
         categoria: d?.categoria ?? null,
         nota: f.propuesta?.nombre ?? null,
+        ...(d && !d.cuenta ? { tipo: "excluido" as const, tipoAntes: f.mov.tipo } : {}),
         pagadoPor: "yo",
         parteMia: d?.parteMia ?? 100,
       };
@@ -144,7 +148,8 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
     const reglas = new Map<string, ReglaNueva>();
     for (const f of pendientes) {
       const d = decisiones[f.mov.id];
-      if (!d?.tocada || !d.recordar || !f.mov.comercio) continue;
+      // "No cuenta" es de ese gasto puntual: no se aprende
+      if (!d?.tocada || !d.recordar || !d.cuenta || !f.mov.comercio) continue;
       reglas.set(f.mov.comercio, {
         patron: f.mov.comercio, coincidencia: "contiene", fuente: null,
         destino: d.destino, categoria: d.categoria, origen: "aprendida",
@@ -225,7 +230,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
               ["todo", `Todos los gastos (${cuentas.compartido + cuentas.personal})`],
               ["compartido", `Compartido (${cuentas.compartido})`],
               ["personal", `Personal (${cuentas.personal})`],
-              ["nocuentan", `No son gasto (${cuentas.nocuentan})`],
+              ["nocuentan", `No cuentan (${cuentas.nocuentan})`],
               ["cargados", `Ya cargados (${lectura.filas.length - pendientes.length})`],
             ] as [Filtro, string][]).map(([f, texto]) => (
               <button key={f} onClick={() => setFiltro(f)} className={`shrink-0 rounded-full px-3.5 py-1.5 font-medium transition ${filtro === f ? "bg-marca text-sobre-marca" : "bg-superficie text-tenue hover:text-tinta"}`}>
@@ -288,7 +293,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
   fila: FilaPropuesta;
   decision: Decision | undefined;
   apodo: string;
-  cambiar: (f: FilaPropuesta, c: Partial<Pick<Decision, "destino" | "categoria" | "parteMia">>) => void;
+  cambiar: (f: FilaPropuesta, c: Partial<Pick<Decision, "destino" | "categoria" | "parteMia" | "cuenta">>) => void;
   setRecordar: (v: boolean) => void;
 }) {
   const m = fila.mov;
@@ -309,7 +314,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           {!d && ` · ${NO_CUENTAN[m.tipo] ?? m.tipo}`}
         </div>
       </td>
-      <td className={`cifra px-2 py-3 pr-4 text-right font-medium ${(m.montoArs ?? 0) < 0 ? "text-compartido" : ""}`}>
+      <td className={`cifra px-2 py-3 pr-4 text-right font-medium ${d && !d.cuenta ? "text-tenue line-through" : (m.montoArs ?? 0) < 0 ? "text-compartido" : ""}`}>
         {m.montoArs === null ? "—" : pesos(m.montoArs)}
       </td>
       {d && !fila.yaCargado ? (
@@ -317,15 +322,19 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           <td className="px-2 py-2.5">
             <div className="inline-flex rounded-full bg-superficie-2 p-0.5">
               {(["personal", "compartido"] as const).map((dest) => (
-                <button key={dest} aria-pressed={d.destino === dest} onClick={() => cambiar(fila, { destino: dest })}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${d.destino === dest
+                <button key={dest} aria-pressed={d.cuenta && d.destino === dest} onClick={() => cambiar(fila, { destino: dest, cuenta: true })}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${d.cuenta && d.destino === dest
                     ? dest === "compartido" ? "bg-compartido text-sobre-marca" : "bg-serie-personal text-sobre-marca"
                     : "text-tenue hover:text-tinta"}`}>
                   {dest === "personal" ? "Personal" : "Compartido"}
                 </button>
               ))}
+              <button aria-pressed={!d.cuenta} onClick={() => cambiar(fila, { cuenta: false })} title="Ni tuyo ni compartido: se guarda pero no suma"
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${!d.cuenta ? "bg-tenue text-sobre-marca" : "text-tenue hover:text-tinta"}`}>
+                No cuenta
+              </button>
             </div>
-            {d.destino === "compartido" && (
+            {d.cuenta && d.destino === "compartido" && (
               <select value={d.parteMia} onChange={(e) => cambiar(fila, { parteMia: Number(e.target.value) })}
                 className="sel mt-1 block text-xs text-tenue">
                 <option value={50}>mitad cada uno</option>
@@ -341,7 +350,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
             </select>
           </td>
           <td className="px-2 py-3">
-            {d.tocada && m.comercio && (
+            {d.tocada && d.cuenta && m.comercio && (
               <label className="flex items-center gap-1 text-xs text-tenue" title={`Próxima vez que aparezca "${m.comercio}", clasificarlo igual`}>
                 <input type="checkbox" className="accent-marca" checked={d.recordar} onChange={(e) => setRecordar(e.target.checked)} />
                 siempre

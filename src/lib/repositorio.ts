@@ -16,6 +16,8 @@ export interface MovimientoConfirmado extends Movimiento {
   de?: Rol;
   /** Nombre propio (lo pone una regla o se escribe a mano). */
   nota?: string | null;
+  /** Si no cuenta (tipo "excluido"): el tipo que tenía, para volver a contarlo. */
+  tipoAntes?: TipoMovimiento | null;
 }
 
 export type ReglaNueva = Omit<Regla, "id">;
@@ -53,13 +55,13 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
 const COLUMNAS = [
   "id", "fuente", "fecha", "periodo", "descripcion", "comercio", "monto", "moneda", "monto_ars", "tc",
   "tc_estimado", "cuota_actual", "cuota_total", "tipo", "referencia", "archivo", "destino", "categoria",
-  "pagado_por", "parte_mia", "de", "nota",
+  "pagado_por", "parte_mia", "de", "nota", "tipo_antes",
 ] as const;
 
 const valores = (m: MovimientoConfirmado) => [
   m.id, m.fuente, m.fecha, m.periodo, m.descripcion, m.comercio, m.monto, m.moneda, m.montoArs,
   m.cambio?.tc ?? null, m.cambio?.estimado ?? false, m.cuota?.actual ?? null, m.cuota?.total ?? null,
-  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo", m.nota ?? null,
+  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo", m.nota ?? null, m.tipoAntes ?? null,
 ];
 
 /**
@@ -139,7 +141,7 @@ export async function filasDeSaldo(): Promise<FilaSaldo[]> {
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs",
       pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
     FROM movimientos
-    WHERE destino = 'compartido' OR tipo = 'pago_pareja'`);
+    WHERE (destino = 'compartido' OR tipo = 'pago_pareja') AND tipo <> 'excluido'`);
 }
 
 /**
@@ -238,6 +240,8 @@ export interface CambioMovimiento {
   pagadoPor?: "yo" | "pareja";
   /** Nombre propio del gasto; "" lo borra. */
   nota?: string;
+  /** false: que no cuente (viaje con amigos, etc.); true: volver a contarlo. */
+  cuenta?: boolean;
 }
 
 export async function actualizarMovimiento(id: string, c: CambioMovimiento): Promise<void> {
@@ -249,6 +253,14 @@ export async function actualizarMovimiento(id: string, c: CambioMovimiento): Pro
   if (c.parteMia !== undefined) sets.push(`parte_mia = $${params.push(c.parteMia)}`);
   if (c.pagadoPor) sets.push(`pagado_por = $${params.push(c.pagadoPor)}`);
   if (c.nota !== undefined) sets.push(`nota = $${params.push(c.nota.trim() || null)}`);
+  // en un UPDATE todos los lados derechos ven la fila de antes
+  if (c.cuenta === false) {
+    sets.push(`tipo = CASE WHEN tipo IN ('gasto', 'reintegro', 'impuesto') THEN 'excluido' ELSE tipo END`);
+    sets.push(`tipo_antes = CASE WHEN tipo IN ('gasto', 'reintegro', 'impuesto') THEN tipo ELSE tipo_antes END`);
+  }
+  if (c.cuenta === true) {
+    sets.push(`tipo = CASE WHEN tipo = 'excluido' THEN coalesce(tipo_antes, 'gasto') ELSE tipo END`, `tipo_antes = NULL`);
+  }
   if (!sets.length) return;
   await b.query(`UPDATE movimientos SET ${sets.join(", ")} WHERE id = $1`, params);
 }
@@ -335,8 +347,11 @@ export interface GastoPersonal {
   editable: boolean;
 }
 
-/** Tus gastos de un mes (y, si querés, tu parte de lo compartido). Nunca los personales del otro. */
-export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos: boolean): Promise<GastoPersonal[]> {
+/**
+ * Tus gastos de un mes (y, si querés, tu parte de lo compartido). Nunca los personales del otro.
+ * Con `sacados`, en cambio, los que marcaste para que no cuenten.
+ */
+export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos: boolean, sacados = false): Promise<GastoPersonal[]> {
   const b = await db();
   return b.query(`
     SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, descripcion, comercio, categoria, destino, nota, referencia,
@@ -345,9 +360,10 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
       coalesce(monto_ars, 0)::float8 AS total,
       TRUE AS editable
     FROM movimientos
-    WHERE periodo = $2 AND tipo IN ('gasto', 'reintegro', 'impuesto') AND fuente <> 'planilla'
-      AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR ($3 AND destino = 'compartido'))
-    ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos]);
+    WHERE periodo = $2 AND fuente <> 'planilla'
+      AND (CASE WHEN $4 THEN tipo = 'excluido' ELSE tipo IN ('gasto', 'reintegro', 'impuesto') END)
+      AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR (($3 OR $4) AND destino = 'compartido'))
+    ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos, sacados]);
 }
 
 /** Meses con algo para mostrar a esta persona, del más nuevo al más viejo. */
@@ -355,7 +371,7 @@ export async function periodosDe(rol: Rol, alcance: "personal" | "compartido"): 
   const b = await db();
   const cond = alcance === "personal"
     ? `de = $1 AND destino IS DISTINCT FROM 'compartido' AND fuente <> 'planilla' AND tipo IN ('gasto', 'reintegro', 'impuesto')`
-    : `(destino = 'compartido' OR tipo = 'pago_pareja') AND $1 = $1`;
+    : `(destino = 'compartido' OR tipo = 'pago_pareja') AND tipo <> 'excluido' AND $1 = $1`;
   const filas = await b.query<{ periodo: string }>(`SELECT DISTINCT periodo FROM movimientos WHERE ${cond} ORDER BY periodo DESC`, [rol]);
   return filas.map((f) => f.periodo);
 }
@@ -368,7 +384,7 @@ export async function historialCompartido(periodo: string): Promise<FilaSaldo[]>
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs",
       pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
     FROM movimientos
-    WHERE periodo = $1 AND (destino = 'compartido' OR tipo = 'pago_pareja')
+    WHERE periodo = $1 AND (destino = 'compartido' OR tipo = 'pago_pareja') AND tipo <> 'excluido'
     ORDER BY fecha DESC, id DESC`, [periodo]);
 }
 
