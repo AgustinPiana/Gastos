@@ -3,7 +3,7 @@
 import { AlertTriangle, CheckCircle2, FileText, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { LISTA_CATEGORIAS, type Categoria } from "@/lib/categorias";
+import { LISTA_CATEGORIAS, SIN_CATEGORIA, type Categoria } from "@/lib/categorias";
 import { pesos } from "@/lib/formato";
 import type { Destino } from "@/lib/reglas";
 import type { MovimientoConfirmado, ReglaNueva } from "@/lib/repositorio";
@@ -265,7 +265,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
             </button>
             {cuentas.revisar > 0 && (
               <span className="text-xs text-tenue">
-                ¿Apurado? Guardá igual: los {cuentas.revisar} sin revisar quedan en Otros y los clasificás después desde Movimientos.
+                ¿Apurado? Guardá igual: los {cuentas.revisar} sin revisar quedan «Sin categoría» y los clasificás después desde Movimientos o Personales.
               </span>
             )}
           </div>
@@ -336,7 +336,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
           <td className="px-2 py-2.5">
             <select value={d.categoria} onChange={(e) => cambiar(fila, { categoria: e.target.value as Categoria })}
               disabled={m.tipo === "impuesto"}
-              className={`sel disabled:text-tenue ${d.categoria === "Otros" && m.tipo !== "impuesto" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}>
+              className={`sel disabled:text-tenue ${d.categoria === SIN_CATEGORIA && m.tipo !== "impuesto" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}>
               {LISTA_CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </td>

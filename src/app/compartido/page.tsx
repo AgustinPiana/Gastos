@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
 import { plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso, type Rol } from "@/lib/acceso";
-import { LISTA_CATEGORIAS } from "@/lib/categorias";
+import { LISTA_CATEGORIAS, SIN_CATEGORIA } from "@/lib/categorias";
 import { apodoDelOtro } from "@/lib/config";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { filasDeSaldo, hayPlanilla, historialCompartido, periodosDe } from "@/lib/repositorio";
@@ -69,7 +69,7 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
       const esPlata = f.tipo === "pago_pareja";
       const pagoQuien = esPlata ? (f.monto > 0 ? "yo" : "pareja") : f.pagadoPor;
       return coincide(texto, nombreDeGasto(f), f.descripcion, f.nota, f.referencia)
-        && (!categoria || (!esPlata && (f.categoria ?? "Otros") === categoria))
+        && (!categoria || (!esPlata && (f.categoria ?? SIN_CATEGORIA) === categoria))
         && (!quien || (pagoQuien === rol) === (quien === "yo"))
         && (!tipo || esPlata === (tipo === "plata"));
     });

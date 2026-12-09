@@ -70,4 +70,14 @@ export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
          AND coalesce(categoria, 'Otros') = 'Otros'`,
     ],
   },
+  {
+    // "Otros" pasa a ser una categoría elegida a propósito; lo pendiente queda "Sin categoría".
+    // Lo importado en "Otros" era pendiente; lo cargado a mano y la planilla vieja, elegido.
+    nombre: "2026-12-sin-categoria",
+    sentencias: [
+      `UPDATE movimientos SET categoria = 'Sin categoría'
+       WHERE (categoria IS NULL OR categoria = 'Otros') AND tipo IN ('gasto', 'reintegro')
+         AND fuente NOT IN ('planilla', 'manual')`,
+    ],
+  },
 ];

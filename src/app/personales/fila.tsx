@@ -27,6 +27,7 @@ export const COLOR_GRUPO: Record<Grupo, string> = {
   gustos: "bg-marca/15 text-marca",
   impuestos: "bg-acento/15 text-acento",
   otros: "bg-superficie-2 text-tenue",
+  sin: "bg-marca/15 text-marca",
 };
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
@@ -42,7 +43,7 @@ export function FilaGasto({ f }: { f: FilaPersonal }) {
     <select
       aria-label="Categoría" value={categoria}
       onChange={(e) => { setCategoria(e.target.value); empezar(() => cambiarCategoria(f.id, e.target.value)); }}
-      className={`sel -ml-1.5 ${grupo === "otros" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}
+      className={`sel -ml-1.5 ${grupo === "sin" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}
     >
       {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
     </select>

@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
 import { Encabezado, plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
-import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
+import { GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA, type Grupo } from "@/lib/categorias";
 import { hoyAR } from "@/lib/manual";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { gastosPersonales, periodosDe } from "@/lib/repositorio";
@@ -27,7 +27,7 @@ export default function Personales({ searchParams }: PageProps<"/personales">) {
   );
 }
 
-const GRUPOS_ORDEN: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+const GRUPOS_ORDEN: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros", "sin"];
 
 async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchParams">) {
   await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
@@ -44,13 +44,13 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
   const tipo = sp.tipo === "personal" || sp.tipo === "compartido" ? sp.tipo : "";
   const filas = (await gastosPersonales(rol, periodo, conCompartidos)).filter((f) =>
     coincide(texto, nombreDeGasto(f), f.descripcion, f.nota, f.referencia)
-    && (!categoria || (f.categoria ?? "Otros") === categoria)
+    && (!categoria || (f.categoria ?? SIN_CATEGORIA) === categoria)
     && (!tipo || (f.destino === "compartido") === (tipo === "compartido")));
   const filtrando = Boolean(texto || categoria || tipo);
 
   const total = filas.reduce((t, f) => t + f.monto, 0);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
-  for (const f of filas) porGrupo[grupoDe(f.categoria ?? "Otros")] += f.monto;
+  for (const f of filas) porGrupo[grupoDe(f.categoria ?? SIN_CATEGORIA)] += f.monto;
   const url = (p: string, c = conCompartidos) => {
     const q = new URLSearchParams({ mes: p });
     if (c) q.set("compartidos", "1");
@@ -92,7 +92,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
         <p className="text-sm text-tenue">{filtrando ? "Gastaste en lo filtrado" : "Gastaste"}</p>
         <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {GRUPOS_ORDEN.filter((g) => g !== "otros" || porGrupo.otros > 0).map((g) => (
+          {GRUPOS_ORDEN.filter((g) => (g !== "otros" && g !== "sin") || porGrupo[g] > 0).map((g) => (
             <div key={g} className="rounded-xl bg-superficie-2 px-3 py-2.5">
               <span className={`chip ${COLOR_GRUPO[g]}`}>{GRUPOS[g]}</span>
               <p className="cifra mt-1.5 font-semibold">{plata(porGrupo[g])}</p>
@@ -141,7 +141,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                       f.nota && f.nota !== f.descripcion ? f.descripcion : null,
                       !f.nota && esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
                     ].filter(Boolean).join(" · "),
-                    categoria: f.categoria ?? "Otros", compartido: f.destino === "compartido",
+                    categoria: f.categoria ?? SIN_CATEGORIA, compartido: f.destino === "compartido",
                     monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual",
                   }}
                 />

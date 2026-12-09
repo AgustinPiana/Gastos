@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState } from "react";
 
-/** Al sacar un gasto de "Otros": ¿aprender el comercio y acomodar los demás iguales? */
+/** Al sacar un gasto de "Sin categoría": ¿aprender el comercio y acomodar los demás iguales? */
 const Contexto = createContext<{ aprender: boolean; setAprender: (v: boolean) => void }>({ aprender: true, setAprender: () => {} });
 
 export function ProveedorAprender({ children }: { children: React.ReactNode }) {

@@ -2,15 +2,19 @@
  * Categorías de gasto. Cada una pertenece a un grupo, que reemplaza la "evaluación" manual
  * de la planilla vieja: el dashboard compara fijos, esenciales y gustos mes a mes.
  */
-export type Grupo = "fijos" | "esenciales" | "gustos" | "impuestos" | "otros";
+export type Grupo = "fijos" | "esenciales" | "gustos" | "impuestos" | "otros" | "sin";
 
 export const GRUPOS: Record<Grupo, string> = {
   fijos: "Fijos",
   esenciales: "Esenciales",
   gustos: "Gustos",
   impuestos: "Impuestos y comisiones",
-  otros: "Sin categoría",
+  otros: "Otros",
+  sin: "Sin categoría",
 };
+
+/** Lo que todavía no se clasificó. "Otros" es una categoría más, elegida a propósito. */
+export const SIN_CATEGORIA = "Sin categoría";
 
 export const CATEGORIAS = {
   "Alimentos": "esenciales",
@@ -35,6 +39,7 @@ export const CATEGORIAS = {
   "Juegos y entretenimiento": "gustos",
   "Otros": "otros",
   "Impuestos y comisiones": "impuestos",
+  "Sin categoría": "sin",
 } as const satisfies Record<string, Grupo>;
 
 export type Categoria = keyof typeof CATEGORIAS;
@@ -43,4 +48,6 @@ export const LISTA_CATEGORIAS = Object.keys(CATEGORIAS) as Categoria[];
 
 export const esCategoria = (c: string): c is Categoria => c in CATEGORIAS;
 
-export const grupoDe = (c: string): Grupo => (esCategoria(c) ? CATEGORIAS[c] : "otros");
+export const grupoDe = (c: string | null | undefined): Grupo => (c && esCategoria(c) ? CATEGORIAS[c] : "sin");
+
+export const sinCategoria = (c: string | null | undefined) => grupoDe(c) === "sin";

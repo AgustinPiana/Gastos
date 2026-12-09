@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Encabezado, plata } from "@/components/ui";
 import { apodoPareja } from "@/lib/config";
 import { listarMovimientos, periodosCargados } from "@/lib/repositorio";
+import { sinCategoria } from "@/lib/categorias";
 import { InterruptorAprender, ProveedorAprender } from "./aprender";
 import { FilaMovimiento } from "./fila";
 
@@ -43,7 +44,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
   const total = gastos.reduce((s, f) => s + f.montoArs, 0);
   const apodo = apodoPareja();
 
-  const hayOtros = filas.some((f) => (f.tipo === "gasto" || f.tipo === "reintegro") && (f.categoria ?? "Otros") === "Otros");
+  const hayPendientes = filas.some((f) => (f.tipo === "gasto" || f.tipo === "reintegro") && sinCategoria(f.categoria));
 
   return (
     <ProveedorAprender>
@@ -79,11 +80,11 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
         {(q || destino || sin || texto(sp.mes)) && <Link href="/movimientos" className="btn-sec h-[38px]">Limpiar</Link>}
       </form>
 
-      {hayOtros && (
+      {hayPendientes && (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-marca/10 px-5 py-4 text-sm">
           <Tags className="size-4 shrink-0 text-marca" />
           <p className="min-w-60 flex-1">
-            Elegí la categoría de los que están en <b className="text-marca">Otros</b>. Con «Aprender comercios», Linguini recuerda cada comercio
+            Elegí la categoría de los que están <b className="text-marca">Sin categoría</b>. Con «Aprender comercios», Linguini recuerda cada comercio
             y acomoda los demás gastos iguales, ahora y en las próximas importaciones.
           </p>
           <InterruptorAprender />

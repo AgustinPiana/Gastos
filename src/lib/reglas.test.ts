@@ -33,8 +33,8 @@ describe("clasificación por reglas", () => {
     expect(clasificar(mov("Coto"), reglas)).toMatchObject({ categoria: "Alimentos", revisar: true });
   });
 
-  it("sin regla: personal, Otros, a revisar", () => {
-    expect(clasificar(mov("Juan Perez"), reglas)).toEqual({ destino: "personal", categoria: "Otros", revisar: true, reglaId: null });
+  it("sin regla: personal, Sin categoría, a revisar", () => {
+    expect(clasificar(mov("Juan Perez"), reglas)).toEqual({ destino: "personal", categoria: "Sin categoría", revisar: true, reglaId: null });
   });
 
   it("gana la regla más específica", () => {

@@ -214,7 +214,7 @@ export async function listarMovimientos(f: FiltroMovimientos): Promise<Movimient
     cond.push(`(comercio ILIKE $${n} OR descripcion ILIKE $${n} OR nota ILIKE $${n})`);
   }
   if (f.destino) cond.push(`destino = $${params.push(f.destino)}`);
-  if (f.soloSinCategoria) cond.push(`tipo IN ('gasto', 'reintegro') AND coalesce(categoria, 'Otros') = 'Otros'`);
+  if (f.soloSinCategoria) cond.push(`tipo IN ('gasto', 'reintegro') AND coalesce(categoria, 'Sin categoría') = 'Sin categoría'`);
   return b.query(`
     SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio, nota, moneda,
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
@@ -300,12 +300,12 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
   return filas.length;
 }
 
-/** Gastos que quedaron en "Otros" (por ejemplo, guardados de apuro): para clasificarlos después. */
+/** Gastos que quedaron sin categoría (por ejemplo, guardados de apuro): para clasificarlos después. */
 export async function contarSinCategoria(): Promise<number> {
   const b = await db();
   const [{ n }] = await b.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM movimientos
-     WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Otros') = 'Otros'
+     WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Sin categoría') = 'Sin categoría'
        AND (de = 'yo' OR destino = 'compartido')`,
   );
   return n;

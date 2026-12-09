@@ -3,7 +3,7 @@
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
-import { LISTA_CATEGORIAS } from "@/lib/categorias";
+import { LISTA_CATEGORIAS, SIN_CATEGORIA } from "@/lib/categorias";
 import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
 
 export interface FilaVista {
@@ -24,7 +24,7 @@ export interface FilaVista {
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 
 export function FilaCompartida({ f }: { f: FilaVista }) {
-  const [categoria, setCategoria] = useState(f.categoria ?? "Otros");
+  const [categoria, setCategoria] = useState(f.categoria ?? SIN_CATEGORIA);
   const [pendiente, empezar] = useTransition();
   const [quitada, setQuitada] = useState(false);
   if (quitada) return null;

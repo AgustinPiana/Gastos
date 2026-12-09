@@ -19,7 +19,7 @@ export async function cargarGasto(_: Resultado, form: FormData): Promise<Resulta
   const fecha = String(form.get("fecha") ?? "");
   const descripcion = String(form.get("descripcion") ?? "").trim();
   const monto = leerMonto(String(form.get("monto") ?? ""));
-  const categoria = String(form.get("categoria") ?? "Otros");
+  const categoria = String(form.get("categoria") ?? "Sin categoría");
   const reparto = String(form.get("reparto") ?? "mitad") as Reparto;
 
   if (!fechaValida(fecha)) return { ok: false, error: "Falta la fecha." };

@@ -1,4 +1,4 @@
-import { grupoDe, type Grupo } from "./categorias";
+import { grupoDe, SIN_CATEGORIA, type Grupo } from "./categorias";
 import type { Fuente, TipoMovimiento } from "./tipos";
 
 /** Lo mínimo de cada movimiento que necesita el dashboard. */
@@ -90,7 +90,7 @@ export interface Dashboard {
   sugerencias: Sugerencia[];
 }
 
-const GRUPOS: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+const GRUPOS: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros", "sin"];
 const cero = () => Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Record<Grupo, number>;
 const promedio = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
@@ -109,7 +109,7 @@ function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] {
     const compartidas = gastos.filter((f) => f.destino === "compartido");
     const compartidoMio = compartidas.reduce((s, f) => s + mio(f), 0);
     const porGrupo = cero();
-    for (const f of gastos) porGrupo[grupoDe(f.categoria ?? "Otros")] += mio(f);
+    for (const f of gastos) porGrupo[grupoDe(f.categoria ?? SIN_CATEGORIA)] += mio(f);
     const fuentes = new Set(del.map((f) => f.fuente));
     return {
       periodo,
@@ -149,7 +149,7 @@ function detectarRecurrentes(filas: FilaAnalisis[], periodo: string): Recurrente
     const media = montos.reduce((s, x) => s + x, 0) / montos.length;
     const desvio = Math.sqrt(montos.reduce((s, x) => s + (x - media) ** 2, 0) / montos.length);
     // montos parecidos mes a mes (variación de hasta 25 %) o categoría que ya es fija
-    const fija = ["fijos"].includes(grupoDe(lista[0].categoria ?? "Otros"));
+    const fija = ["fijos"].includes(grupoDe(lista[0].categoria ?? SIN_CATEGORIA));
     if (desvio / media > 0.25 && !fija) continue;
     const ultimo = lista.reduce((a, b) => (a.fecha > b.fecha ? a : b));
     res.push({ comercio, descripcion: nombreVisible(ultimo.comercio), categoria: ultimo.categoria, mensual: media, meses: porMes.size, ultimo: ultimo.fecha });
@@ -165,7 +165,7 @@ function sugerir(d: Omit<Dashboard, "sugerencias">, filasMes: FilaAnalisis[]): S
 
   // 1. Categorías que crecieron fuerte contra su promedio
   for (const c of d.categorias) {
-    if (!c.promedio || c.promedio <= 0 || c.grupo === "impuestos" || c.grupo === "otros") continue;
+    if (!c.promedio || c.promedio <= 0 || c.grupo === "impuestos" || c.grupo === "sin") continue;
     const dif = c.total - c.promedio;
     if (dif > 20000 && dif / c.promedio > 0.3) {
       s.push({
@@ -240,7 +240,7 @@ export function armarDashboard(filas: FilaAnalisis[], periodoPedido?: string, es
 
   const porCategoria = new Map<string, CategoriaMes>();
   for (const f of filasMes) {
-    const cat = f.categoria ?? "Otros";
+    const cat = f.categoria ?? SIN_CATEGORIA;
     const c = porCategoria.get(cat) ?? { categoria: cat, grupo: grupoDe(cat), personal: 0, compartidoMio: 0, total: 0, promedio: null };
     if (f.destino === "compartido") c.compartidoMio += mio(f);
     else c.personal += f.montoArs;
@@ -249,7 +249,7 @@ export function armarDashboard(filas: FilaAnalisis[], periodoPedido?: string, es
   }
   for (const c of porCategoria.values()) {
     const previos = anteriores.map((m) =>
-      filas.filter((f) => f.periodo === m.periodo && ES_GASTO.includes(f.tipo) && (f.categoria ?? "Otros") === c.categoria).reduce((s, f) => s + mio(f), 0),
+      filas.filter((f) => f.periodo === m.periodo && ES_GASTO.includes(f.tipo) && (f.categoria ?? SIN_CATEGORIA) === c.categoria).reduce((s, f) => s + mio(f), 0),
     );
     c.promedio = promedio(previos);
   }

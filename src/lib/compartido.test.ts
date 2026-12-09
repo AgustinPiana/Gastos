@@ -10,7 +10,7 @@ beforeAll(() => {
 const mov = (id: string, extra: Partial<MovimientoConfirmado> = {}): MovimientoConfirmado => ({
   id, fuente: "mercadopago", fecha: "2026-11-05", periodo: "2026-11", descripcion: id, comercio: id,
   monto: 1000, moneda: "ARS", montoArs: 1000, cuota: null, tipo: "gasto", referencia: id, archivo: "a.csv",
-  destino: "personal", categoria: "Otros", pagadoPor: "yo", parteMia: 100, ...extra,
+  destino: "personal", categoria: "Sin categoría", pagadoPor: "yo", parteMia: 100, ...extra,
 });
 
 describe("cuenta compartida y correcciones (PGlite en memoria)", () => {

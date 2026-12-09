@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
 import { nombreVisible } from "@/lib/analisis";
-import { LISTA_CATEGORIAS } from "@/lib/categorias";
+import { LISTA_CATEGORIAS, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
 import { corregirMovimiento, quitarManual } from "./acciones";
@@ -27,7 +27,7 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
   const [error, setError] = useState(false);
   const [quitado, setQuitado] = useState(false);
   const siempre = useAprender();
-  const sinCategoria = (m.categoria ?? "Otros") === "Otros";
+  const pendiente = sinCategoria(m.categoria);
 
   const cambiar = (c: CambioMovimiento, recordar = false) => {
     const anterior = d;
@@ -75,9 +75,9 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
   const categoriaUI = esGasto && (
     <span className="inline-flex flex-col items-start">
       <select
-        aria-label="Categoría" value={d.categoria ?? "Otros"} disabled={m.tipo === "impuesto"}
-        onChange={(e) => cambiar({ categoria: e.target.value }, sinCategoria && siempre && !!m.comercio)}
-        className={`sel ${(d.categoria ?? "Otros") === "Otros" ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
+        aria-label="Categoría" value={d.categoria ?? SIN_CATEGORIA} disabled={m.tipo === "impuesto"}
+        onChange={(e) => cambiar({ categoria: e.target.value }, pendiente && siempre && !!m.comercio)}
+        className={`sel ${sinCategoria(d.categoria) ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
       >
         {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
       </select>

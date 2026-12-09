@@ -21,6 +21,7 @@ const COLOR_GRUPO: Record<Grupo, string> = {
   gustos: "bg-marca",
   impuestos: "bg-acento",
   otros: "bg-tenue",
+  sin: "bg-linea",
 };
 
 export default function Inicio({ searchParams }: PageProps<"/">) {
@@ -53,7 +54,7 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const i = d.meses.findIndex((m) => m.periodo === d.periodo);
   const anterior = d.meses[i - 1]?.periodo;
   const siguiente = d.meses[i + 1]?.periodo;
-  const grupos: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+  const grupos: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros", "sin"];
   const maxGrupo = Math.max(1, ...grupos.map((g) => d.grupos[g].actual));
 
   return (
@@ -105,13 +106,13 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         <section className="panel min-w-0">
           <h2 className="titulo-panel">En qué se fue</h2>
           <ul className="space-y-4">
-            {grupos.filter((g) => g !== "otros" || d.grupos.otros.actual > 0).map((g) => (
+            {grupos.filter((g) => (g !== "otros" && g !== "sin") || d.grupos[g].actual > 0).map((g) => (
               <li key={g}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="flex items-center gap-2"><i className={`size-2 rounded-full ${COLOR_GRUPO[g]}`} />{GRUPOS[g]}</span>
                   <span className="flex items-center gap-2">
                     <span className="cifra font-medium">{plata(d.grupos[g].actual)}</span>
-                    {g !== "otros" && <ChipVariacion variacion={d.grupos[g].variacion} />}
+                    {g !== "sin" && <ChipVariacion variacion={d.grupos[g].variacion} />}
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-superficie-2">

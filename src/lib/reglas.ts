@@ -1,4 +1,4 @@
-import type { Categoria } from "./categorias";
+import { SIN_CATEGORIA, type Categoria } from "./categorias";
 import { normalizarComercio } from "./formato";
 import type { Fuente, Movimiento } from "./tipos";
 
@@ -50,10 +50,10 @@ export function clasificar(m: Movimiento, reglas: Regla[]): Clasificacion {
     return { destino: "personal", categoria: "Impuestos y comisiones", revisar: false, reglaId: null };
   }
   const regla = reglaQueAplica(m, reglas);
-  if (!regla) return { destino: "personal", categoria: "Otros", revisar: true, reglaId: null };
+  if (!regla) return { destino: "personal", categoria: SIN_CATEGORIA, revisar: true, reglaId: null };
   return {
     destino: regla.destino === "preguntar" ? "personal" : regla.destino,
-    categoria: regla.categoria ?? "Otros",
+    categoria: regla.categoria ?? SIN_CATEGORIA,
     revisar: regla.destino === "preguntar" || !regla.categoria,
     reglaId: regla.id,
     nombre: regla.nombre ?? null,
