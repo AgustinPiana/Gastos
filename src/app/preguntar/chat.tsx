@@ -43,7 +43,10 @@ export function Chat({ quien }: { quien: string }) {
   const [borrador, setBorrador] = useState("");
   const final = useRef<HTMLDivElement>(null);
 
-  useEffect(() => final.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [mensajes, pensando]);
+  // con llaves: scrollIntoView ahora devuelve una promesa y React la tomaría como función de limpieza
+  useEffect(() => {
+    final.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [mensajes, pensando]);
 
   function enviar(texto: string) {
     const pregunta = texto.trim();
