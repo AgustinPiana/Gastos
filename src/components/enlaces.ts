@@ -8,14 +8,10 @@ export const PRINCIPALES = [
   { href: "/preguntar", texto: "Preguntale", Icono: Sparkles },
 ];
 
-const IMPORTAR = { href: "/importar", texto: "Importar", Icono: Upload };
 
-/** Solo el titular: tienen datos de sus cuentas. */
+/** Movimientos, importar y reglas. */
 export const DEL_TITULAR = [
   { href: "/movimientos", texto: "Movimientos", Icono: ArrowLeftRight },
-  IMPORTAR,
+  { href: "/importar", texto: "Importar", Icono: Upload },
   { href: "/reglas", texto: "Reglas", Icono: Wand2 },
 ];
-
-/** Lo de "Tus cuentas" para cada uno: la pareja solo importa sus resúmenes. */
-export const deTusCuentas = (rol: "yo" | "pareja") => (rol === "yo" ? DEL_TITULAR : [IMPORTAR]);

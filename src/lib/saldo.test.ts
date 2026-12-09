@@ -54,7 +54,7 @@ describe("filasDePlanilla", () => {
     expect(m[0]).toMatchObject({ fecha: "2026-11-03", destino: "compartido", categoria: "Alimentos", pagadoPor: "yo", parteMia: 50, montoArs: 10000 });
     expect(m[1]).toMatchObject({ fecha: "2026-02-01", categoria: "Casa", pagadoPor: "pareja" });
     expect(m[2]).toMatchObject({ tipo: "pago_pareja", montoArs: 8000, destino: null });
-    expect(m[3]).toMatchObject({ fecha: "2026-02-28", categoria: "Seguros", descripcion: "Seguro auto", parteMia: 100 });
+    expect(m[3]).toMatchObject({ fecha: "2026-02-28", categoria: "Auto", descripcion: "Seguro auto", parteMia: 100 });
   });
 
   it("el saldo sale igual que en la planilla", () => {

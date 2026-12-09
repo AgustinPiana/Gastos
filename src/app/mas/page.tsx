@@ -1,7 +1,7 @@
 import { ChevronRight, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { deTusCuentas } from "@/components/enlaces";
+import { DEL_TITULAR } from "@/components/enlaces";
 import { Encabezado } from "@/components/ui";
 import { contraseniaCompartida, rolActual } from "@/lib/acceso";
 import { apodoPareja, apodoTitular } from "@/lib/config";
@@ -25,7 +25,7 @@ async function Opciones() {
   return (
     <div className="space-y-4">
       <nav className="panel !p-2">
-        {deTusCuentas(rol).map(({ href, texto, Icono }) => (
+        {DEL_TITULAR.map(({ href, texto, Icono }) => (
           <Link key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-3.5 hover:bg-superficie-2">
             <span className="grid size-9 place-items-center rounded-full bg-superficie-2 text-marca"><Icono className="size-[18px]" /></span>
             <span className="flex-1 font-medium">{texto}</span>

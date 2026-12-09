@@ -18,14 +18,14 @@ import type { MovimientoConfirmado } from "./repositorio";
 const CATEGORIAS: Record<string, Categoria> = {
   "alimentos": "Alimentos",
   "salidas": "Salidas",
-  "internet": "Internet y teléfono",
+  "internet": "Internet",
   "auto": "Auto",
   "imprevistos / otros": "Otros",
   "extras para casa": "Casa",
   "alquiler": "Alquiler",
   "regalos": "Regalos",
-  "seguro incendio": "Seguros",
-  "seguro auto": "Seguros",
+  "seguro incendio": "Seguro incendio",
+  "seguro auto": "Auto",
   "luz": "Luz",
   "expensas": "Expensas",
   "gas": "Gas",
@@ -33,7 +33,7 @@ const CATEGORIAS: Record<string, Categoria> = {
   "gatos": "Gatos",
   "tuenti": "Tuenti",
   "viajes": "Viajes",
-  "municipal": "Casa",
+  "municipal": "Municipal",
 };
 
 export function idDePlanilla(link: string): string {

@@ -82,4 +82,22 @@ export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
          AND fuente NOT IN ('planilla', 'manual')`,
     ],
   },
+  {
+    // categorías nuevas: Internet (sin teléfono), Seguro incendio (el del auto va a Auto),
+    // Delivery, y Municipal (que la planilla vieja mandaba a Casa)
+    nombre: "2026-12-categorias-v2",
+    sentencias: [
+      ...["movimientos", "reglas"].flatMap((t) => [
+        `UPDATE ${t} SET categoria = 'Internet' WHERE categoria = 'Internet y teléfono'`,
+        `UPDATE ${t} SET categoria = 'Delivery' WHERE categoria = 'Comida afuera y delivery'`,
+      ]),
+      `UPDATE movimientos SET categoria = 'Auto'
+       WHERE categoria = 'Seguros' AND (descripcion ILIKE '%auto%' OR comercio ILIKE '%auto%' OR nota ILIKE '%auto%')`,
+      `UPDATE movimientos SET categoria = 'Seguro incendio' WHERE categoria = 'Seguros'`,
+      `UPDATE reglas SET categoria = 'Auto' WHERE categoria = 'Seguros' AND (patron ILIKE '%auto%' OR nombre ILIKE '%auto%')`,
+      `UPDATE reglas SET categoria = 'Seguro incendio' WHERE categoria = 'Seguros'`,
+      `UPDATE movimientos SET categoria = 'Municipal'
+       WHERE categoria = 'Casa' AND (descripcion ILIKE '%municip%' OR comercio ILIKE '%municip%' OR nota ILIKE '%municip%')`,
+    ],
+  },
 ];

@@ -139,3 +139,21 @@ describe("importación desde el lado de la pareja", () => {
     expect(esDeResumenDe("yo", "mp:9")).toBe(true);
   });
 });
+
+describe("Movimientos para la pareja (PGlite en memoria)", () => {
+  it("ve lo suyo y lo compartido, nunca lo personal del titular", async () => {
+    const repo = await import("./repositorio");
+    await repo.guardarMovimientos([
+      { ...gastoManual("yo", { ...base, fecha: "2026-09-03", descripcion: "solo del titular", categoria: "Sin categoría", compartido: false, pagoYo: true, reparto: "mitad" }), id: "mp:t1", fuente: "mercadopago" },
+      { ...gastoManual("pareja", { ...base, fecha: "2026-09-04", descripcion: "solo de ella", categoria: "Sin categoría", compartido: false, pagoYo: true, reparto: "mitad" }), id: "p:mp:e1", fuente: "mercadopago" },
+      { ...gastoManual("yo", { ...base, fecha: "2026-09-05", descripcion: "de los dos", categoria: "Sin categoría", compartido: true, pagoYo: true, reparto: "mitad" }), id: "mp:c1", fuente: "mercadopago" },
+    ]);
+    const deElla = await repo.listarMovimientos({ periodo: "2026-09" }, "pareja");
+    expect(deElla.map((f) => f.descripcion).sort()).toEqual(["de los dos", "solo de ella"]);
+    expect(deElla.find((f) => f.descripcion === "solo de ella")?.de).toBe("pareja");
+    expect((await repo.listarMovimientos({ periodo: "2026-09" }, "yo")).map((f) => f.descripcion).sort()).toEqual(["de los dos", "solo del titular"]);
+    expect(await repo.periodosCargados("pareja")).toContain("2026-09");
+    expect(await repo.puedeEditar("pareja", "mp:t1")).toBe(false);
+    expect(await repo.puedeEditar("pareja", "mp:c1")).toBe(true);
+  });
+});

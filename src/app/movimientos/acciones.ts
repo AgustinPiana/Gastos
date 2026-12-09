@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { exigirTitular } from "@/lib/acceso";
+import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
 import {
-  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, obtenerReglas, quitarMovimientoManual, type CambioMovimiento,
+  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, obtenerReglas, puedeEditar, quitarManualDe, type CambioMovimiento,
 } from "@/lib/repositorio";
 import { noSeAprende, reglaQueAplica } from "@/lib/reglas";
 
@@ -20,7 +20,8 @@ const revalidar = () => {
  * y acomoda los demás gastos guardados del mismo comercio.
  */
 export async function corregirMovimiento(id: string, c: CambioMovimiento): Promise<void> {
-  await exigirTitular();
+  const rol = await exigirAcceso();
+  if (!(await puedeEditar(rol, id))) throw new Error("Sin acceso");
   if (c.destino && c.destino !== "personal" && c.destino !== "compartido") throw new Error("Destino inválido");
   if (c.categoria && !esCategoria(c.categoria)) throw new Error("Categoría inválida");
   if (c.parteMia !== undefined && !(c.parteMia >= 0 && c.parteMia <= 100)) throw new Error("Parte inválida");
@@ -36,7 +37,8 @@ export type Recordado = { ok: true; otros: number } | { ok: false; motivo: strin
  * —personal o compartido se sigue eligiendo en cada gasto— y acomoda los demás gastos iguales.
  */
 export async function recordarCategoria(id: string, categoria: string): Promise<Recordado> {
-  await exigirTitular();
+  const rol = await exigirAcceso();
+  if (!(await puedeEditar(rol, id))) throw new Error("Sin acceso");
   if (!esCategoria(categoria)) throw new Error("Categoría inválida");
   const m = await comercioYDestino(id);
   if (!m?.comercio) return { ok: false, motivo: "Este gasto no tiene comercio para recordar." };
@@ -51,7 +53,7 @@ export async function recordarCategoria(id: string, categoria: string): Promise<
 }
 
 export async function quitarManual(id: string): Promise<void> {
-  await exigirTitular();
-  await quitarMovimientoManual(id);
+  const rol = await exigirAcceso();
+  await quitarManualDe(rol, id);
   revalidar();
 }

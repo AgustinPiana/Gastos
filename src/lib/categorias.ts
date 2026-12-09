@@ -27,13 +27,18 @@ export const CATEGORIAS = {
   "Expensas": "fijos",
   "Luz": "fijos",
   "Gas": "fijos",
-  "Internet y teléfono": "fijos",
+  "Internet": "fijos",
+  "Municipal": "fijos",
   "Tuenti": "fijos",
   "Suscripciones": "fijos",
-  "Seguros": "fijos",
-  "Comida afuera y delivery": "gustos",
+  "Seguro incendio": "fijos",
+  "Oficina - alacena": "esenciales",
+  "Oficina - almuerzos": "esenciales",
+  "Oficina - gastos": "esenciales",
+  "Delivery": "gustos",
   "Salidas": "gustos",
   "Kiosco": "gustos",
+  "Deporte": "gustos",
   "Ropa": "gustos",
   "Regalos": "gustos",
   "Viajes": "gustos",
@@ -45,7 +50,11 @@ export const CATEGORIAS = {
 
 export type Categoria = keyof typeof CATEGORIAS;
 
-export const LISTA_CATEGORIAS = Object.keys(CATEGORIAS) as Categoria[];
+/** En orden alfabético; "Otros" y "Sin categoría" al final. */
+export const LISTA_CATEGORIAS = (Object.keys(CATEGORIAS) as Categoria[]).sort((a, b) => {
+  const ultimo = (c: string) => (c === "Sin categoría" ? 2 : c === "Otros" ? 1 : 0);
+  return ultimo(a) - ultimo(b) || a.localeCompare(b, "es");
+});
 
 export const esCategoria = (c: string): c is Categoria => c in CATEGORIAS;
 

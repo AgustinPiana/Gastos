@@ -98,7 +98,7 @@ function FormGasto({ otro, compartido }: { otro: string; compartido: boolean }) 
       <div className="grid grid-cols-2 gap-3">
         <label>
           <span className="etiqueta">Categoría</span>
-          <select name="categoria" defaultValue={compartido ? "Alimentos" : "Comida afuera y delivery"} className="campo">
+          <select name="categoria" defaultValue={compartido ? "Alimentos" : "Delivery"} className="campo">
             {LISTA_CATEGORIAS.filter((c) => c !== "Impuestos y comisiones").map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>

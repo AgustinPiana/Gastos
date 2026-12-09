@@ -11,10 +11,10 @@ const ctx: Contexto = {
   otro: "Ailu",
   saldo: async () => ({ pesos: 1000, dolares: 0 }),
   filas: [
-    fila("2026-10", "rappi", 20000, "Comida afuera y delivery"),
+    fila("2026-10", "rappi", 20000, "Delivery"),
     fila("2026-10", "bar", 10000, "Salidas"),
-    fila("2026-11", "rappi", 50000, "Comida afuera y delivery"),
-    fila("2026-11", "rappi", 15000, "Comida afuera y delivery"),
+    fila("2026-11", "rappi", 50000, "Delivery"),
+    fila("2026-11", "rappi", 15000, "Delivery"),
     fila("2026-11", "cena", 40000, "Salidas", { destino: "compartido", parteMia: 50 }),
     fila("2026-11", "juan perez", 9000, "Salidas", { descripcion: "Transferencia enviada Juan Perez" }),
     fila("2026-11", "viaje", 300000, "Viajes", { tipo: "excluido" }),
@@ -23,7 +23,7 @@ const ctx: Contexto = {
 
 describe("herramientas del agente", () => {
   it("entiende nombres aproximados de categorías", () => {
-    expect(resolverCategorias(["delivery", "salidas"])).toEqual(["Comida afuera y delivery", "Salidas"]);
+    expect(resolverCategorias(["delivery", "salidas"])).toEqual(["Delivery", "Salidas"]);
     expect(resolverCategorias([])).toBeNull();
   });
 

@@ -205,12 +205,15 @@ export interface MovimientoListado {
   pagadoPor: "yo" | "pareja";
   parteMia: number;
   nota: string | null;
+  /** de quién es (lo personal) o quién lo cargó/importó (lo compartido) */
+  de: Rol;
 }
 
-export async function listarMovimientos(f: FiltroMovimientos): Promise<MovimientoListado[]> {
+/** Lo de cada uno y lo compartido; nunca lo personal del otro. */
+export async function listarMovimientos(f: FiltroMovimientos, rol: Rol = "yo"): Promise<MovimientoListado[]> {
   const b = await db();
-  const cond = ["fuente <> 'planilla'", "(de = 'yo' OR destino = 'compartido')"];
-  const params: unknown[] = [];
+  const params: unknown[] = [rol];
+  const cond = ["fuente <> 'planilla'", "(de = $1 OR destino = 'compartido')"];
   if (f.periodo) cond.push(`periodo = $${params.push(f.periodo)}`);
   if (f.texto) {
     const n = params.push(`%${f.texto}%`);
@@ -221,15 +224,16 @@ export async function listarMovimientos(f: FiltroMovimientos): Promise<Movimient
   return b.query(`
     SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion, comercio, nota, moneda,
       monto::float8 AS monto, coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
-      pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia"
+      pagado_por AS "pagadoPor", parte_mia::float8 AS "parteMia", de
     FROM movimientos WHERE ${cond.join(" AND ")}
     ORDER BY fecha DESC, id LIMIT 1000`, params);
 }
 
-export async function periodosCargados(): Promise<string[]> {
+export async function periodosCargados(rol: Rol = "yo"): Promise<string[]> {
   const b = await db();
   const filas = await b.query<{ periodo: string }>(
-    `SELECT DISTINCT periodo FROM movimientos WHERE fuente <> 'planilla' AND (de = 'yo' OR destino = 'compartido') ORDER BY periodo DESC`,
+    `SELECT DISTINCT periodo FROM movimientos WHERE fuente <> 'planilla' AND (de = $1 OR destino = 'compartido') ORDER BY periodo DESC`,
+    [rol],
   );
   return filas.map((f) => f.periodo);
 }
@@ -314,12 +318,13 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
 }
 
 /** Gastos que quedaron sin categoría (por ejemplo, guardados de apuro): para clasificarlos después. */
-export async function contarSinCategoria(): Promise<number> {
+export async function contarSinCategoria(rol: Rol = "yo"): Promise<number> {
   const b = await db();
   const [{ n }] = await b.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM movimientos
      WHERE tipo IN ('gasto', 'reintegro') AND fuente <> 'planilla' AND coalesce(categoria, 'Sin categoría') = 'Sin categoría'
-       AND (de = 'yo' OR destino = 'compartido')`,
+       AND (de = $1 OR destino = 'compartido')`,
+    [rol],
   );
   return n;
 }

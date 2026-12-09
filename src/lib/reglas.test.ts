@@ -17,7 +17,7 @@ const mov = (descripcion: string, extra: Partial<Movimiento> = {}): Movimiento =
 const reglas = [
   regla({ patron: "pampas", destino: "compartido" }),
   regla({ patron: "coto", destino: "preguntar" }),
-  regla({ patron: "personal", coincidencia: "exacto", destino: "personal", categoria: "Internet y teléfono" }),
+  regla({ patron: "personal", coincidencia: "exacto", destino: "personal", categoria: "Internet" }),
   regla({ patron: "google", destino: "personal", categoria: "Otros" }),
   regla({ patron: "google youtube", destino: "compartido", categoria: "Suscripciones" }),
   regla({ patron: "netflix", fuente: "macro", destino: "compartido", categoria: "Suscripciones" }),
@@ -41,7 +41,7 @@ describe("clasificación por reglas", () => {
     expect(clasificar(mov("GOOGLE *YouTubeP Abc12def"), reglas).categoria).toBe("Suscripciones");
     expect(clasificar(mov("Google Play"), reglas).categoria).toBe("Otros");
     // exacto: "personal" no atrapa "personal flow"
-    expect(clasificar(mov("PERSONAL"), reglas).categoria).toBe("Internet y teléfono");
+    expect(clasificar(mov("PERSONAL"), reglas).categoria).toBe("Internet");
     expect(clasificar(mov("Personal Trainer Gym"), reglas).revisar).toBe(true);
   });
 

@@ -37,7 +37,7 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { mes } = await searchParams;
   const rol = await exigirAcceso();
   const titular = rol === "yo";
-  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(rol), titular ? contarSinCategoria() : 0]);
+  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(rol), contarSinCategoria(rol)]);
   // la pareja carga a mano: no hay resúmenes que puedan faltar
   const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined, titular ? FUENTES_ESPERADAS : []);
 

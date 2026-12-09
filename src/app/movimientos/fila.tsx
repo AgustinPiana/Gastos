@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
+import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
 import { nombreVisible } from "@/lib/analisis";
 import { LISTA_CATEGORIAS, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
@@ -20,7 +21,12 @@ const OTROS_TIPOS: Partial<Record<TipoMovimiento, string>> = {
   ahorro: "Ahorro",
 };
 
-export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: string }) {
+/**
+ * Una fila de Movimientos. Se guarda desde el titular (parte_mia = su %); acá se muestra y se edita
+ * desde quien mira.
+ */
+export function FilaMovimiento({ m, apodo, rol }: { m: MovimientoListado; apodo: string; rol: Rol }) {
+  const desdeQuienMira = (parte: number) => (rol === "yo" ? parte : 100 - parte);
   const [d, setD] = useState(m);
   const [guardando, empezar] = useTransition();
   const [error, setError] = useState(false);
@@ -64,7 +70,9 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
         onChange={(e) => {
           if (e.target.value === "nocuenta") return cambiar({ cuenta: false });
           const destino = e.target.value as "personal" | "compartido";
-          cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor: "yo", cuenta: true });
+          // lo pagó el dueño de la fila; si ya era compartido, el que pagó no cambia
+          const pagadoPor = d.destino === "compartido" && destino === "compartido" ? d.pagadoPor : m.de;
+          cambiar({ destino, parteMia: destino === "compartido" ? 50 : 100, pagadoPor, cuenta: true });
         }}
         className={`sel font-medium ${noCuenta ? "text-tenue" : compartido ? "text-compartido" : "text-serie-personal"}`}
       >
@@ -73,10 +81,10 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
         <option value="nocuenta">No cuenta</option>
       </select>
       {compartido && !noCuenta && (
-        <select aria-label="Reparto" value={d.parteMia} onChange={(e) => cambiar({ parteMia: Number(e.target.value) })} className="sel text-xs text-tenue">
+        <select aria-label="Reparto" value={desdeQuienMira(d.parteMia)} onChange={(e) => cambiar({ parteMia: desdeQuienMira(Number(e.target.value)) })} className="sel text-xs text-tenue">
           <option value={50}>mitad cada uno</option>
           <option value={0}>todo de {apodo}</option>
-          {![50, 0].includes(d.parteMia) && <option value={d.parteMia}>tu parte {d.parteMia} %</option>}
+          {![50, 0].includes(desdeQuienMira(d.parteMia)) && <option value={desdeQuienMira(d.parteMia)}>tu parte {desdeQuienMira(d.parteMia)} %</option>}
         </select>
       )}
     </span>

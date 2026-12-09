@@ -214,7 +214,7 @@ function sugerir(d: Omit<Dashboard, "sugerencias">, filasMes: FilaAnalisis[]): S
   }
 
   // 5. Delivery frecuente
-  const delivery = filasMes.filter((f) => f.categoria === "Comida afuera y delivery" && f.tipo === "gasto");
+  const delivery = filasMes.filter((f) => f.categoria === "Delivery" && f.tipo === "gasto");
   if (delivery.length >= 4) {
     const total = delivery.reduce((s2, f) => s2 + mio(f), 0);
     s.push({

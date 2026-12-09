@@ -3,7 +3,8 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Encabezado, plata } from "@/components/ui";
-import { apodoPareja } from "@/lib/config";
+import { exigirAcceso } from "@/lib/acceso";
+import { apodoDelOtro } from "@/lib/config";
 import { listarMovimientos, periodosCargados } from "@/lib/repositorio";
 import { sinCategoria } from "@/lib/categorias";
 import { FilaMovimiento } from "./fila";
@@ -31,17 +32,18 @@ const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v :
 
 async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchParams">) {
   await io(); // la base (PGlite) lee la hora: se consulta en cada request, no al prerenderizar
+  const rol = await exigirAcceso();
   const sp = await searchParams;
-  const periodos = await periodosCargados();
+  const periodos = await periodosCargados(rol);
   const q = texto(sp.q)?.trim() || undefined;
   const destino = texto(sp.destino) === "personal" || texto(sp.destino) === "compartido" ? (texto(sp.destino) as "personal" | "compartido") : undefined;
   const sin = texto(sp.sin) === "1";
   // por defecto, el último mes; con búsqueda o "sin categoría", todos
   const mes = texto(sp.mes) ?? (q || sin ? "todos" : periodos[0]);
-  const filas = await listarMovimientos({ periodo: mes === "todos" ? undefined : mes, texto: q, destino, soloSinCategoria: sin });
+  const filas = await listarMovimientos({ periodo: mes === "todos" ? undefined : mes, texto: q, destino, soloSinCategoria: sin }, rol);
   const gastos = filas.filter((f) => f.tipo === "gasto" || f.tipo === "reintegro" || f.tipo === "impuesto");
   const total = gastos.reduce((s, f) => s + f.montoArs, 0);
-  const apodo = apodoPareja();
+  const apodo = apodoDelOtro(rol);
 
   const hayPendientes = filas.some((f) => (f.tipo === "gasto" || f.tipo === "reintegro") && sinCategoria(f.categoria));
 
@@ -109,7 +111,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
             </thead>
             <tbody>
               {/* la key cambia con la clasificación: si una regla corrige la fila desde otra, se redibuja */}
-              {filas.map((f) => <FilaMovimiento key={`${f.id}|${f.destino}|${f.categoria}|${f.parteMia}`} m={f} apodo={apodo} />)}
+              {filas.map((f) => <FilaMovimiento rol={rol} key={`${f.id}|${f.destino}|${f.categoria}|${f.parteMia}`} m={f} apodo={apodo} />)}
             </tbody>
           </table>
         )}
