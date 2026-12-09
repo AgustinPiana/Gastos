@@ -44,6 +44,9 @@ export function reglaQueAplica(m: Pick<Movimiento, "comercio" | "fuente">, regla
   return candidatas.sort((a, b) => especificidad(b) - especificidad(a))[0] ?? null;
 }
 
+/** "Preguntar siempre": va a preguntar y sin categoría. Ese comercio no se aprende nunca. */
+export const noSeAprende = (r: Pick<Regla, "destino" | "categoria"> | null) => r !== null && r.destino === "preguntar" && !r.categoria;
+
 /** Clasificación propuesta para un movimiento. Solo tiene sentido para gastos, reintegros e impuestos. */
 export function clasificar(m: Movimiento, reglas: Regla[]): Clasificacion {
   if (m.tipo === "impuesto") {

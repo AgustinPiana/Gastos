@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
 import { nombreVisible } from "@/lib/analisis";
@@ -109,7 +109,17 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
         {m.moneda === "USD" && <span className="block text-xs font-normal text-tenue">{plata(m.monto, "USD")}</span>}
         {plata(m.montoArs)}
       </td>
-      <td className="py-2.5 text-right">
+      <td className="py-2.5 text-right whitespace-nowrap">
+        {esGasto && (
+          <button
+            aria-label={noCuenta ? "Volver a contar" : "Que no cuente"}
+            title={noCuenta ? "Volver a contar" : "Que no cuente (ni tuyo ni compartido)"}
+            onClick={() => cambiar({ cuenta: noCuenta })}
+            className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-tinta"
+          >
+            {noCuenta ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+          </button>
+        )}
         {m.fuente === "manual" && (
           <button
             aria-label="Quitar este movimiento"
@@ -118,7 +128,7 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
               setQuitado(true);
               empezar(() => quitarManual(m.id));
             }}
-            className="grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
+            className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
           >
             <Trash2 className="size-4" />
           </button>

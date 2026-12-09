@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { exigirTitular } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
 import {
-  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, quitarMovimientoManual, type CambioMovimiento,
+  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, obtenerReglas, quitarMovimientoManual, type CambioMovimiento,
 } from "@/lib/repositorio";
+import { noSeAprende, reglaQueAplica } from "@/lib/reglas";
 
 const revalidar = () => {
   revalidatePath("/movimientos");
@@ -28,7 +29,9 @@ export async function corregirMovimiento(id: string, c: CambioMovimiento, record
 
   let otros = 0;
   const m = recordar && c.categoria && esCategoria(c.categoria) ? await comercioYDestino(id) : null;
-  if (m?.comercio && c.categoria && esCategoria(c.categoria)) {
+  // un comercio marcado "preguntar siempre" (a veces salidas, a veces kiosco…) no se aprende
+  const marcado = m?.comercio ? noSeAprende(reglaQueAplica({ comercio: m.comercio, fuente: "manual" }, await obtenerReglas())) : false;
+  if (m?.comercio && !marcado && c.categoria && esCategoria(c.categoria)) {
     const regla = {
       patron: m.comercio, coincidencia: "contiene" as const, fuente: null,
       destino: m.destino ?? "personal", categoria: c.categoria, origen: "aprendida" as const,

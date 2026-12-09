@@ -60,3 +60,13 @@ describe("clasificación por reglas", () => {
     expect(normalizarComercio("Merpago*xiaohongzheng")).toBe("xiaohongzheng");
   });
 });
+
+describe("comercios que preguntan siempre", async () => {
+  const { noSeAprende } = await import("./reglas");
+  it("preguntar y sin categoría = no se aprende", () => {
+    expect(noSeAprende({ destino: "preguntar", categoria: null })).toBe(true);
+    expect(noSeAprende({ destino: "preguntar", categoria: "Alimentos" })).toBe(false);
+    expect(noSeAprende({ destino: "personal", categoria: null })).toBe(false);
+    expect(noSeAprende(null)).toBe(false);
+  });
+});

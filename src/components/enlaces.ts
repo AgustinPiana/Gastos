@@ -1,10 +1,11 @@
-import { ArrowLeftRight, HeartHandshake, LayoutGrid, Upload, User, Wand2 } from "lucide-react";
+import { ArrowLeftRight, HeartHandshake, LayoutGrid, Sparkles, Upload, User, Wand2 } from "lucide-react";
 
 /** Secciones de la app (se usan en la barra lateral, las pestañas y la página "Más"). */
 export const PRINCIPALES = [
   { href: "/", texto: "Resumen", Icono: LayoutGrid },
   { href: "/personales", texto: "Personales", Icono: User },
   { href: "/compartido", texto: "Compartidos", Icono: HeartHandshake },
+  { href: "/preguntar", texto: "Preguntale", Icono: Sparkles },
 ];
 
 const IMPORTAR = { href: "/importar", texto: "Importar", Icono: Upload };

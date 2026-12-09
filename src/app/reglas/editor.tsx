@@ -1,9 +1,9 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { MessageCircleQuestion, Pencil, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { LISTA_CATEGORIAS, type Categoria } from "@/lib/categorias";
-import type { Regla } from "@/lib/reglas";
+import { noSeAprende, type Regla } from "@/lib/reglas";
 import type { ReglaNueva } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
 import { eliminarRegla, guardarRegla } from "./acciones";
@@ -124,12 +124,22 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
                   {r.nombre && <> → <span className="text-tinta">{r.nombre}</span></>}
                   {r.coincidencia === "exacto" && " (exacto)"}
                   {r.fuente && ` · solo ${NOMBRES_FUENTE[r.fuente]}`}
-                  {r.origen === "aprendida" && " · aprendida"}
+                  {noSeAprende(r) ? " · pregunta siempre, no se aprende" : r.origen === "aprendida" && " · aprendida"}
                 </span>
               </span>
               <span className="hidden sm:block"><ChipDestino d={r.destino} /></span>
               <span className="hidden sm:block">{r.categoria ?? <span className="text-tenue">—</span>}</span>
               <span className="flex gap-1">
+                {!noSeAprende(r) && (
+                  <button
+                    onClick={() => confirm(`¿Que «${r.patron}» pregunte siempre? Linguini lo olvida y no lo vuelve a aprender: cada vez elegís vos. Lo ya cargado no cambia.`)
+                      && empezar(async () => { await guardarRegla(r.id, { ...r, destino: "preguntar", categoria: null, nombre: r.nombre ?? null }, false); })}
+                    aria-label={`Que ${r.patron} pregunte siempre`} title="Olvidar: que pregunte siempre"
+                    className="grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-tinta"
+                  >
+                    <MessageCircleQuestion className="size-4" />
+                  </button>
+                )}
                 <button onClick={() => setEditando(r.id)} aria-label={`Editar ${r.patron}`} className="grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-tinta"><Pencil className="size-4" /></button>
                 <button
                   onClick={() => confirm(`¿Borrar la regla «${r.patron}»? Lo ya cargado no cambia.`) && empezar(() => eliminarRegla(r.id))}
