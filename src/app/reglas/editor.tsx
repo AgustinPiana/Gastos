@@ -9,10 +9,10 @@ import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
 import { eliminarRegla, guardarRegla } from "./acciones";
 
 const campo = "campo";
-const DESTINOS = { personal: "Personal", compartido: "Compartido", preguntar: "Preguntar cada vez" } as const;
+const DESTINOS = { libre: "Solo la categoría", personal: "Personal", compartido: "Compartido", preguntar: "Preguntar cada vez" } as const;
 const FUENTES: Fuente[] = ["mercadopago", "santander", "macro"];
 
-const vacia: ReglaNueva = { patron: "", coincidencia: "contiene", fuente: null, destino: "personal", categoria: null, origen: "aprendida" };
+const vacia: ReglaNueva = { patron: "", coincidencia: "contiene", fuente: null, destino: "libre", categoria: null, origen: "aprendida" };
 
 /** Una regla en modo edición (o una nueva, con id null). */
 function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: ReglaNueva; alTerminar: () => void }) {
@@ -35,7 +35,7 @@ function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: R
 
   return (
     <div className="flex flex-wrap items-end gap-3 text-sm">
-      <label className="min-w-40 flex-1">
+      <label className="min-w-72 flex-1">
         <span className="etiqueta">Si el comercio</span>
         <span className="flex gap-2">
           <select aria-label="Coincidencia" value={r.coincidencia} onChange={(e) => setR({ ...r, coincidencia: e.target.value as ReglaNueva["coincidencia"] })} className={`${campo} !w-auto shrink-0`}>
@@ -46,7 +46,7 @@ function Formulario({ id, inicial, alTerminar }: { id: number | null; inicial: R
             aria-label="Texto" value={r.patron} autoFocus={id !== null} placeholder="ej.: farmacity"
             onChange={(e) => setR({ ...r, patron: e.target.value })}
             onKeyDown={(e) => e.key === "Enter" && guardar()}
-            className={`${campo} min-w-0 flex-1`}
+            className={`${campo} min-w-32 flex-1`}
           />
         </span>
       </label>
@@ -101,15 +101,37 @@ export function NuevaRegla() {
 export function ListaReglas({ reglas }: { reglas: Regla[] }) {
   const [editando, setEditando] = useState<number | null>(null);
   const [filtro, setFiltro] = useState("");
+  const [destino, setDestino] = useState("");
+  const [categoria, setCategoria] = useState("");
   const [quitando, empezar] = useTransition();
-  const visibles = reglas.filter((r) => !filtro || r.patron.includes(filtro.toLowerCase()) || (r.nombre ?? "").toLowerCase().includes(filtro.toLowerCase()) || (r.categoria ?? "").toLowerCase().includes(filtro.toLowerCase()));
+  const q = filtro.toLowerCase();
+  const visibles = reglas.filter((r) =>
+    (!q || r.patron.includes(q) || (r.nombre ?? "").toLowerCase().includes(q) || (r.categoria ?? "").toLowerCase().includes(q))
+    && (!destino || (destino === "nunca" ? noSeAprende(r) : r.destino === destino && !noSeAprende(r)))
+    && (!categoria || (categoria === "-" ? !r.categoria : r.categoria === categoria)));
+  const chip = (activo: boolean) => `rounded-full px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-marca/60 ${activo ? "bg-marca/15 font-medium text-marca" : "bg-superficie-2 text-tenue"}`;
 
   return (
     <>
-      <input
-        value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder={`Buscar entre ${reglas.length} reglas`}
-        className={`${campo} mb-3 max-w-xs`}
-      />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <input
+          value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder={`Buscar entre ${reglas.length} reglas`}
+          className={`${campo} !mt-0 max-w-xs !rounded-full !py-1.5`}
+        />
+        <select aria-label="Va a" value={destino} onChange={(e) => setDestino(e.target.value)} className={chip(Boolean(destino))}>
+          <option value="">Va a cualquier lado</option>
+          {Object.entries(DESTINOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          <option value="nunca">Pregunta siempre (no se aprende)</option>
+        </select>
+        <select aria-label="Categoría" value={categoria} onChange={(e) => setCategoria(e.target.value)} className={chip(Boolean(categoria))}>
+          <option value="">Todas las categorías</option>
+          {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+          <option value="-">Sin categoría en la regla</option>
+        </select>
+        {(filtro || destino || categoria) && (
+          <span className="text-xs text-tenue">{visibles.length} de {reglas.length}</span>
+        )}
+      </div>
       <ul className={`text-sm ${quitando ? "opacity-60" : ""}`}>
         {visibles.map((r) =>
           editando === r.id ? (
@@ -161,6 +183,6 @@ export function ListaReglas({ reglas }: { reglas: Regla[] }) {
 }
 
 function ChipDestino({ d }: { d: Regla["destino"] }) {
-  const color = d === "compartido" ? "bg-compartido/15 text-compartido" : d === "preguntar" ? "bg-acento/15 text-acento" : "bg-serie-personal/15 text-serie-personal";
+  const color = d === "compartido" ? "bg-compartido/15 text-compartido" : d === "preguntar" ? "bg-acento/15 text-acento" : d === "libre" ? "bg-superficie-2 text-tenue" : "bg-serie-personal/15 text-serie-personal";
   return <span className={`chip ${color}`}>{DESTINOS[d]}</span>;
 }

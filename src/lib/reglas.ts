@@ -14,8 +14,11 @@ export interface Regla {
   coincidencia: "contiene" | "exacto";
   /** Solo para movimientos de esta fuente; null = todas. */
   fuente: Fuente | null;
-  /** "preguntar": a veces es compartido y a veces no; la validación lo deja marcado para decidir. */
-  destino: Destino | "preguntar";
+  /**
+   * "preguntar": a veces es compartido y a veces no; la validación lo deja marcado para decidir.
+   * "libre": la regla solo pone la categoría; personal o compartido lo decidís en cada gasto (por defecto, personal).
+   */
+  destino: Destino | "preguntar" | "libre";
   categoria: Categoria | null;
   origen: "inicial" | "aprendida";
   /** Nombre que se le pone al gasto (por ejemplo, "EBANX S.A." → "Uber"); null = el del resumen. */
@@ -55,7 +58,7 @@ export function clasificar(m: Movimiento, reglas: Regla[]): Clasificacion {
   const regla = reglaQueAplica(m, reglas);
   if (!regla) return { destino: "personal", categoria: SIN_CATEGORIA, revisar: true, reglaId: null };
   return {
-    destino: regla.destino === "preguntar" ? "personal" : regla.destino,
+    destino: regla.destino === "preguntar" || regla.destino === "libre" ? "personal" : regla.destino,
     categoria: regla.categoria ?? SIN_CATEGORIA,
     revisar: regla.destino === "preguntar" || !regla.categoria,
     reglaId: regla.id,

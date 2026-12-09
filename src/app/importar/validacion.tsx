@@ -152,7 +152,8 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
       if (!d?.tocada || !d.recordar || !d.cuenta || !f.mov.comercio) continue;
       reglas.set(f.mov.comercio, {
         patron: f.mov.comercio, coincidencia: "contiene", fuente: null,
-        destino: d.destino, categoria: d.categoria, origen: "aprendida",
+        // se recuerda la categoría; personal o compartido se elige en cada gasto
+        destino: "libre", categoria: d.categoria, origen: "aprendida",
       });
     }
     setError(null);

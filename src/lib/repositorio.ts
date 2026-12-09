@@ -44,7 +44,8 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
       `INSERT INTO reglas (patron, coincidencia, fuente, destino, categoria, origen, nombre)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (patron, coincidencia, fuente)
-       DO UPDATE SET destino = EXCLUDED.destino, categoria = EXCLUDED.categoria, origen = EXCLUDED.origen,
+       DO UPDATE SET destino = CASE WHEN EXCLUDED.destino = 'libre' THEN reglas.destino ELSE EXCLUDED.destino END,
+         categoria = EXCLUDED.categoria, origen = EXCLUDED.origen,
          nombre = coalesce(EXCLUDED.nombre, reglas.nombre)`,
       [r.patron, r.coincidencia, r.fuente, r.destino, r.categoria, r.origen, r.nombre?.trim() || null],
     );
@@ -303,7 +304,7 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
   let sets = `categoria = coalesce($2, categoria)`;
   // el nombre de la regla no pisa uno puesto a mano
   if (r.nombre?.trim()) sets += `, nota = coalesce(nota, $${params.push(r.nombre.trim())})`;
-  if (r.destino !== "preguntar") {
+  if (r.destino !== "preguntar" && r.destino !== "libre") {
     const n = params.push(r.destino);
     sets += `, parte_mia = CASE WHEN destino IS DISTINCT FROM $${n} THEN (CASE WHEN $${n} = 'compartido' THEN 50 ELSE 100 END) ELSE parte_mia END, destino = $${n}`;
   }

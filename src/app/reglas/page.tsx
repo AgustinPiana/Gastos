@@ -11,7 +11,7 @@ export default function Reglas() {
     <>
       <Encabezado
         titulo="Reglas"
-        bajada="Si el comercio contiene el texto, el gasto va a ese destino y categoría. Cuando dos coinciden, gana la más específica. También se aprenden solas cuando corregís."
+        bajada="Si el comercio contiene el texto, el gasto toma esa categoría (y, si la regla lo dice, va a personal o compartido). Cuando dos coinciden, gana la más específica. Las que recordás desde un gasto guardan solo la categoría."
       />
       <section className="panel mb-4">
         <h2 className="titulo-panel">Nueva regla</h2>

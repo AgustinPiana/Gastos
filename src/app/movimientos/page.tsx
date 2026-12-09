@@ -6,7 +6,6 @@ import { Encabezado, plata } from "@/components/ui";
 import { apodoPareja } from "@/lib/config";
 import { listarMovimientos, periodosCargados } from "@/lib/repositorio";
 import { sinCategoria } from "@/lib/categorias";
-import { InterruptorAprender, ProveedorAprender } from "./aprender";
 import { FilaMovimiento } from "./fila";
 
 export const metadata = { title: "Movimientos · Linguini" };
@@ -47,7 +46,6 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
   const hayPendientes = filas.some((f) => (f.tipo === "gasto" || f.tipo === "reintegro") && sinCategoria(f.categoria));
 
   return (
-    <ProveedorAprender>
     <div className="space-y-4">
       <form className="panel flex flex-wrap items-end gap-3 !py-4 text-sm">
         <label className="w-40">
@@ -84,10 +82,9 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-marca/10 px-5 py-4 text-sm">
           <Tags className="size-4 shrink-0 text-marca" />
           <p className="min-w-60 flex-1">
-            Elegí la categoría de los que están <b className="text-marca">Sin categoría</b>. Con «Aprender comercios», Linguini recuerda cada comercio
-            y acomoda los demás gastos iguales, ahora y en las próximas importaciones.
+            Elegí la categoría de los que están <b className="text-marca">Sin categoría</b>. En cada uno decidís si Linguini lo
+            recuerda para ese comercio (solo la categoría: personal o compartido lo seguís eligiendo vos) o si es solo ese gasto.
           </p>
-          <InterruptorAprender />
         </div>
       )}
 
@@ -118,6 +115,5 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
         )}
       </section>
     </div>
-    </ProveedorAprender>
   );
 }

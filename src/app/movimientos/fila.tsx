@@ -7,8 +7,7 @@ import { nombreVisible } from "@/lib/analisis";
 import { LISTA_CATEGORIAS, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
-import { corregirMovimiento, quitarManual } from "./acciones";
-import { useAprender } from "./aprender";
+import { corregirMovimiento, quitarManual, recordarCategoria } from "./acciones";
 
 const plata = (n: number, moneda = "ARS") =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, maximumFractionDigits: moneda === "ARS" ? 0 : 2 }).format(n);
@@ -26,17 +25,26 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
   const [guardando, empezar] = useTransition();
   const [error, setError] = useState(false);
   const [quitado, setQuitado] = useState(false);
-  const siempre = useAprender();
-  const pendiente = sinCategoria(m.categoria);
+  /** después de elegir categoría: ¿recordarla para este comercio? */
+  const [oferta, setOferta] = useState<{ categoria: string; estado: "preguntando" | "listo"; texto?: string } | null>(null);
 
-  const cambiar = (c: CambioMovimiento, recordar = false) => {
+  const recordar = (categoria: string) =>
+    empezar(async () => {
+      const r = await recordarCategoria(m.id, categoria);
+      setOferta({
+        categoria, estado: "listo",
+        texto: r.ok ? (r.otros ? `Recordado. También acomodé ${r.otros} gasto${r.otros === 1 ? "" : "s"} igual${r.otros === 1 ? "" : "es"}.` : "Recordado para las próximas.") : r.motivo,
+      });
+    });
+
+  const cambiar = (c: CambioMovimiento) => {
     const anterior = d;
     const tipo = c.cuenta === false ? "excluido" : c.cuenta && d.tipo === "excluido" ? (m.tipo === "excluido" ? "gasto" : m.tipo) : d.tipo;
     setD({ ...d, ...c, tipo });
     setError(false);
     empezar(async () => {
       try {
-        await corregirMovimiento(m.id, c, recordar);
+        await corregirMovimiento(m.id, c);
       } catch {
         setD(anterior);
         setError(true);
@@ -80,11 +88,23 @@ export function FilaMovimiento({ m, apodo }: { m: MovimientoListado; apodo: stri
     <span className="inline-flex flex-col items-start">
       <select
         aria-label="Categoría" value={d.categoria ?? SIN_CATEGORIA} disabled={m.tipo === "impuesto"}
-        onChange={(e) => cambiar({ categoria: e.target.value }, pendiente && siempre && !!m.comercio)}
+        onChange={(e) => {
+          const categoria = e.target.value;
+          cambiar({ categoria });
+          setOferta(m.comercio && m.fuente !== "manual" && !sinCategoria(categoria) ? { categoria, estado: "preguntando" } : null);
+        }}
         className={`sel ${sinCategoria(d.categoria) ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
       >
         {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
       </select>
+      {oferta?.estado === "preguntando" && (
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-tenue">
+          ¿Siempre {oferta.categoria}?
+          <button onClick={() => recordar(oferta.categoria)} className="font-medium text-marca hover:underline">Recordar</button>
+          <button onClick={() => setOferta(null)} className="hover:text-tinta">Solo este</button>
+        </span>
+      )}
+      {oferta?.estado === "listo" && <span className="mt-1 text-xs text-tenue">{oferta.texto}</span>}
     </span>
   );
 
