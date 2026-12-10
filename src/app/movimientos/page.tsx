@@ -101,7 +101,7 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-tenue">
-                <th className="px-2 py-2 font-medium">Fecha</th>
+                <th className="hidden px-2 py-2 font-medium sm:table-cell">Fecha</th>
                 <th className="px-2 py-2 font-medium">Comercio</th>
                 <th className="hidden px-2 py-2 font-medium md:table-cell">Destino</th>
                 <th className="hidden px-2 py-2 font-medium md:table-cell">Categoría</th>

@@ -84,18 +84,18 @@ export function NavInferior() {
 /** Armazón: barra lateral en pantallas grandes, pestañas abajo en el celular. */
 export function Marco({ lateral, inferior, children }: { lateral: React.ReactNode; inferior: React.ReactNode; children: React.ReactNode }) {
   const ruta = usePathname();
-  if (ruta === "/entrar" || ruta === "/quien") return <main className="min-h-full px-4">{children}</main>;
+  if (ruta === "/entrar" || ruta === "/quien") return <main className="min-h-full px-4 pt-[env(safe-area-inset-top)]">{children}</main>;
   return (
     <>
       {lateral}
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-papel/85 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-papel/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md lg:hidden">
         <Logo />
         <Link href="/preguntar" aria-label="Preguntale" className={`grid size-10 place-items-center rounded-full ${ruta === "/preguntar" ? "bg-marca text-sobre-marca" : "bg-superficie-2 text-marca"}`}>
           <Sparkles className="size-5" />
         </Link>
       </header>
       <main className="lg:pl-60">
-        <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-2 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-16">{children}</div>
+        <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-10 lg:pb-16">{children}</div>
       </main>
       {inferior}
     </>

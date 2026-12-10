@@ -265,7 +265,7 @@ export function Validacion({ rol, apodo, formatos }: { rol: Rol; apodo: string; 
           )}
           </div>
 
-          <div className="sticky bottom-20 z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-superficie-2/95 px-5 py-4 shadow-2xl shadow-black/40 backdrop-blur-md lg:bottom-4">
+          <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-superficie-2/95 px-5 py-4 shadow-2xl shadow-black/40 backdrop-blur-md lg:bottom-4">
             <button onClick={guardar} disabled={guardando || pendientes.length === 0}
               className="btn">
               {guardando ? "Guardando…" : `Guardar ${pendientes.length} movimientos`}

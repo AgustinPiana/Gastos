@@ -103,7 +103,7 @@ export function Chat({ quien }: { quien: string }) {
 
       <form
         onSubmit={(e) => { e.preventDefault(); enviar(borrador); }}
-        className="sticky bottom-24 flex items-end gap-2 rounded-3xl bg-superficie-2 p-2 shadow-2xl shadow-black/40 lg:bottom-6"
+        className="sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] flex items-end gap-2 rounded-3xl bg-superficie-2 p-2 shadow-2xl shadow-black/40 lg:bottom-6"
       >
         <textarea
           value={borrador} onChange={(e) => setBorrador(e.target.value)} rows={1} maxLength={2000}

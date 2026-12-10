@@ -16,7 +16,7 @@ async function guardarCookie(estado: Estado) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 90,
+    maxAge: 60 * 60 * 24 * 400, // lo máximo que aceptan los navegadores: como app, que no pida entrar seguido
     path: "/",
   });
 }

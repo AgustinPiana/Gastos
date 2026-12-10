@@ -15,5 +15,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // todo menos la pantalla de entrada y los archivos estáticos
-  matcher: ["/((?!entrar|_next/static|_next/image|favicon.ico|icon.svg).*)"],
+  matcher: ["/((?!entrar|_next/static|_next/image|favicon.ico|icon.svg|apple-icon|apple-touch-icon|icono-|manifest.webmanifest).*)"],
 };

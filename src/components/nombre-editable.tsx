@@ -38,7 +38,7 @@ export function NombreEditable({ id, nombre, original, editable, className = "" 
       type="button" onClick={() => setEditando(true)} title={valor === original ? "Ponerle nombre" : `Original: ${original}`}
       className={`group/nombre inline-flex max-w-full items-center gap-1.5 text-left hover:text-marca ${pendiente ? "opacity-50" : ""} ${className}`}
     >
-      <span className="truncate">{valor}</span>
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">{valor}</span>
       <Pencil className="size-3 shrink-0 text-tenue opacity-40 transition md:opacity-0 md:group-hover/nombre:opacity-100" />
     </button>
   );

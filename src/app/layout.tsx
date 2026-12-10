@@ -13,9 +13,11 @@ export const metadata: Metadata = {
   title: "Linguini",
   description: "Gastos personales y compartidos",
   robots: { index: false, follow: false },
+  // instalada en la pantalla de inicio del iPhone: abre a pantalla completa, sin barra de Safari/Chrome
+  appleWebApp: { capable: true, title: "Linguini", statusBarStyle: "black-translucent" },
 };
 
-export const viewport: Viewport = { themeColor: "#0b0e14", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#0b0e14", colorScheme: "dark", viewportFit: "cover" };
 
 /** La barra lateral depende de quién entró (la cookie): se arma en cada request. */
 async function Lateral() {

@@ -118,11 +118,11 @@ export function FilaMovimiento({ m, apodo, rol }: { m: MovimientoListado; apodo:
 
   return (
     <tr className={`fila-tabla align-top transition-opacity ${guardando ? "opacity-50" : ""}`}>
-      <td className="cifra px-2 py-3 text-xs text-tenue">{fechaCorta(m.fecha)}</td>
+      <td className="cifra hidden px-2 py-3 text-xs text-tenue sm:table-cell">{fechaCorta(m.fecha)}</td>
       <td className="px-2 py-3">
         <NombreEditable id={m.id} nombre={m.nota || nombreVisible(m.comercio) || m.descripcion} original={nombreVisible(m.comercio) || m.descripcion} editable className="font-medium" />
         <span className="block text-xs text-tenue">
-          {NOMBRES_FUENTE[m.fuente]}
+          <span className="cifra sm:hidden">{fechaCorta(m.fecha)} · </span>{NOMBRES_FUENTE[m.fuente]}
           {m.descripcion.toLowerCase() !== m.comercio && ` · ${m.descripcion}`}
         </span>
         {error && <span className="block text-xs text-acento">No se pudo guardar.</span>}
