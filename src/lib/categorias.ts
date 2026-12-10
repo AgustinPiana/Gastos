@@ -56,6 +56,14 @@ export const LISTA_CATEGORIAS = (Object.keys(CATEGORIAS) as Categoria[]).sort((a
   return ultimo(a) - ultimo(b) || a.localeCompare(b, "es");
 });
 
+/** Categorías que solo usa la pareja: al titular no le aparecen (salvo que un gasto ya la tenga). */
+const SOLO_PAREJA = new Set<string>(["Oficina - almuerzos", "Oficina - gastos"]);
+
+/** Lo que se ofrece en los desplegables según quién mira. Lo compartido usa la lista del titular. */
+export function categoriasPara(rol: "yo" | "pareja", actual?: string | null): Categoria[] {
+  return LISTA_CATEGORIAS.filter((c) => rol === "pareja" || !SOLO_PAREJA.has(c) || c === actual);
+}
+
 export const esCategoria = (c: string): c is Categoria => c in CATEGORIAS;
 
 export const grupoDe = (c: string | null | undefined): Grupo => (c && esCategoria(c) ? CATEGORIAS[c] : "sin");

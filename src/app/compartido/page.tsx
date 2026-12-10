@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
 import { plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso, type Rol } from "@/lib/acceso";
-import { LISTA_CATEGORIAS, SIN_CATEGORIA } from "@/lib/categorias";
+import { categoriasPara, LISTA_CATEGORIAS, SIN_CATEGORIA } from "@/lib/categorias";
 import { apodoDelOtro } from "@/lib/config";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { filasDeSaldo, hayPlanilla, historialCompartido, periodosDe } from "@/lib/repositorio";
@@ -127,7 +127,7 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
               filtros={[
                 { nombre: "clase", todas: "Gastos y plata", actual: tipo, opciones: [{ valor: "gastos", texto: "Solo gastos" }, { valor: "plata", texto: `Plata entre ustedes` }] },
                 { nombre: "pago", todas: "Pagó cualquiera", actual: quien, opciones: [{ valor: "yo", texto: "Pagaste vos" }, { valor: "otro", texto: `Pagó ${otro}` }] },
-                { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: LISTA_CATEGORIAS.map((c) => ({ valor: c, texto: c })) },
+                { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: categoriasPara("yo", categoria).map((c) => ({ valor: c, texto: c })) },
               ]}
             />
           </div>

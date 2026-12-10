@@ -21,5 +21,5 @@ async function Contenido({ searchParams }: Pick<PageProps<"/cargar">, "searchPar
   const rol = await exigirAcceso();
   const { tipo } = await searchParams;
   const modo: Modo = tipo === "plata" ? "plata" : tipo === "compartido" ? "compartido" : "personal";
-  return <FormularioCarga otro={apodoDelOtro(rol)} inicial={modo} />;
+  return <FormularioCarga rol={rol} otro={apodoDelOtro(rol)} inicial={modo} />;
 }

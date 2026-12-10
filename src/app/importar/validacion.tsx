@@ -3,7 +3,8 @@
 import { AlertTriangle, CheckCircle2, FileText, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { LISTA_CATEGORIAS, SIN_CATEGORIA, type Categoria } from "@/lib/categorias";
+import type { Rol } from "@/lib/acceso";
+import { categoriasPara, SIN_CATEGORIA, type Categoria } from "@/lib/categorias";
 import { pesos } from "@/lib/formato";
 import type { Destino } from "@/lib/reglas";
 import type { MovimientoConfirmado, ReglaNueva } from "@/lib/repositorio";
@@ -51,7 +52,7 @@ function decisionInicial(f: FilaPropuesta): Decision | null {
   };
 }
 
-export function Validacion({ apodo, formatos }: { apodo: string; formatos: string }) {
+export function Validacion({ rol, apodo, formatos }: { rol: Rol; apodo: string; formatos: string }) {
   const [lectura, setLectura] = useState<Lectura | null>(null);
   const [decisiones, setDecisiones] = useState<Record<string, Decision>>({});
   const [filtro, setFiltro] = useState<Filtro>("revisar");
@@ -254,7 +255,7 @@ export function Validacion({ apodo, formatos }: { apodo: string; formatos: strin
             </thead>
             <tbody>
               {visibles.map((f) => (
-                <Fila key={f.mov.id} fila={f} decision={decisiones[f.mov.id]} apodo={apodo} cambiar={cambiar}
+                <Fila key={f.mov.id} fila={f} decision={decisiones[f.mov.id]} rol={rol} apodo={apodo} cambiar={cambiar}
                   setRecordar={(v) => setDecisiones((p) => ({ ...p, [f.mov.id]: { ...p[f.mov.id], recordar: v } }))} />
               ))}
             </tbody>
@@ -290,8 +291,9 @@ function Cifra({ rotulo, valor, color = "" }: { rotulo: string; valor: number; c
   );
 }
 
-function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
+function Fila({ fila, decision: d, rol, apodo, cambiar, setRecordar }: {
   fila: FilaPropuesta;
+  rol: Rol;
   decision: Decision | undefined;
   apodo: string;
   cambiar: (f: FilaPropuesta, c: Partial<Pick<Decision, "destino" | "categoria" | "parteMia" | "cuenta">>) => void;
@@ -347,7 +349,7 @@ function Fila({ fila, decision: d, apodo, cambiar, setRecordar }: {
             <select value={d.categoria} onChange={(e) => cambiar(fila, { categoria: e.target.value as Categoria })}
               disabled={m.tipo === "impuesto"}
               className={`sel disabled:text-tenue ${d.categoria === SIN_CATEGORIA && m.tipo !== "impuesto" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}>
-              {LISTA_CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+              {categoriasPara(d.destino === "compartido" ? "yo" : rol, d.categoria).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </td>
           <td className="px-2 py-3">

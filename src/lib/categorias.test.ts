@@ -14,3 +14,15 @@ describe("categorías", () => {
     expect(grupoDe("Municipal")).toBe("fijos");
   });
 });
+
+import { categoriasPara } from "./categorias";
+
+describe("categoriasPara", () => {
+  it("Oficina - almuerzos y Oficina - gastos son solo de la pareja", () => {
+    expect(categoriasPara("pareja")).toContain("Oficina - almuerzos");
+    expect(categoriasPara("yo")).not.toContain("Oficina - almuerzos");
+    expect(categoriasPara("yo")).not.toContain("Oficina - gastos");
+    expect(categoriasPara("yo")).toContain("Oficina - alacena");
+    expect(categoriasPara("yo", "Oficina - gastos")).toContain("Oficina - gastos");
+  });
+});

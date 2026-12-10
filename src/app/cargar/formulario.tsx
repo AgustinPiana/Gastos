@@ -3,7 +3,8 @@
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, HeartHandshake, User } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { LISTA_CATEGORIAS } from "@/lib/categorias";
+import type { Rol } from "@/lib/acceso";
+import { categoriasPara } from "@/lib/categorias";
 import { cargarGasto, cargarPlata, type Resultado } from "./acciones";
 
 export type Modo = "personal" | "compartido" | "plata";
@@ -57,7 +58,7 @@ function CampoMonto() {
   );
 }
 
-export function FormularioCarga({ otro, inicial }: { otro: string; inicial: Modo }) {
+export function FormularioCarga({ rol, otro, inicial }: { rol: Rol; otro: string; inicial: Modo }) {
   const [modo, setModo] = useState<Modo>(inicial);
   return (
     <div className="space-y-4">
@@ -78,12 +79,12 @@ export function FormularioCarga({ otro, inicial }: { otro: string; inicial: Modo
           </button>
         ))}
       </div>
-      {modo === "plata" ? <FormPlata otro={otro} /> : <FormGasto key={modo} otro={otro} compartido={modo === "compartido"} />}
+      {modo === "plata" ? <FormPlata otro={otro} /> : <FormGasto key={modo} rol={rol} otro={otro} compartido={modo === "compartido"} />}
     </div>
   );
 }
 
-function FormGasto({ otro, compartido }: { otro: string; compartido: boolean }) {
+function FormGasto({ rol, otro, compartido }: { rol: Rol; otro: string; compartido: boolean }) {
   const [res, accion, enviando] = useActionState(cargarGasto, null);
   const [pago, setPago] = useState<"yo" | "otro">("yo");
   const [reparto, setReparto] = useState<"mitad" | "mio" | "otro">("mitad");
@@ -99,7 +100,7 @@ function FormGasto({ otro, compartido }: { otro: string; compartido: boolean }) 
         <label>
           <span className="etiqueta">Categoría</span>
           <select name="categoria" defaultValue={compartido ? "Alimentos" : "Delivery"} className="campo">
-            {LISTA_CATEGORIAS.filter((c) => c !== "Impuestos y comisiones").map((c) => <option key={c}>{c}</option>)}
+            {categoriasPara(compartido ? "yo" : rol).filter((c) => c !== "Impuestos y comisiones").map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
         <label>

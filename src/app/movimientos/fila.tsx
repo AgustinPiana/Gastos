@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
 import { nombreVisible } from "@/lib/analisis";
-import { LISTA_CATEGORIAS, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
+import { categoriasPara, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
 import { corregirMovimiento, quitarManual, recordarCategoria } from "./acciones";
@@ -103,7 +103,7 @@ export function FilaMovimiento({ m, apodo, rol }: { m: MovimientoListado; apodo:
         }}
         className={`sel ${sinCategoria(d.categoria) ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
       >
-        {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+        {categoriasPara(d.destino === "compartido" ? "yo" : rol, d.categoria).map((c) => <option key={c}>{c}</option>)}
       </select>
       {oferta?.estado === "preguntando" && (
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-tenue">

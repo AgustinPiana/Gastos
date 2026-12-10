@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
 import { Encabezado, plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
-import { GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA, type Grupo } from "@/lib/categorias";
+import { categoriasPara, GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA, type Grupo } from "@/lib/categorias";
 import { hoyAR } from "@/lib/manual";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { gastosPersonales, periodosDe } from "@/lib/repositorio";
@@ -83,7 +83,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
         accion="/personales" fijos={fijos} texto={texto}
         filtros={[
           { nombre: "ver", todas: "Lo que cuenta", actual: sacados ? "sacados" : "", opciones: [{ valor: "sacados", texto: "Lo que no cuenta" }] },
-          { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: LISTA_CATEGORIAS.map((c) => ({ valor: c, texto: c })) },
+          { nombre: "cat", todas: "Todas las categorías", actual: categoria, opciones: categoriasPara(rol, categoria).map((c) => ({ valor: c, texto: c })) },
           ...(conCompartidos ? [{
             nombre: "tipo", todas: "Personal y compartido", actual: tipo,
             opciones: [{ valor: "personal", texto: "Solo personal" }, { valor: "compartido", texto: "Solo compartido" }],
@@ -134,6 +134,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
             <tbody>
               {filas.map((f) => (
                 <FilaGasto
+                  rol={rol}
                   key={`${f.id}|${f.categoria}`}
                   f={{
                     id: f.id, fecha: f.fecha,

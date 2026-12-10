@@ -22,5 +22,5 @@ async function SegunQuien() {
   const formatos = rol === "yo"
     ? "PDF de Santander, .txt de Macro, CSV de Mercado Pago. Podés subir varios juntos."
     : "El CSV del resumen de cuenta de Mercado Pago. Podés subir varios juntos.";
-  return <Validacion apodo={apodoDelOtro(rol)} formatos={formatos} />;
+  return <Validacion rol={rol} apodo={apodoDelOtro(rol)} formatos={formatos} />;
 }

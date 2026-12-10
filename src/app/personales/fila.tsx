@@ -2,8 +2,9 @@
 
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
+import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
-import { GRUPOS, grupoDe, LISTA_CATEGORIAS, type Grupo } from "@/lib/categorias";
+import { categoriasPara, GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
 import { cambiarCategoria, contarGasto, quitarCargado } from "../cargar/acciones";
 
 export interface FilaPersonal {
@@ -34,7 +35,7 @@ export const COLOR_GRUPO: Record<Grupo, string> = {
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 
-export function FilaGasto({ f }: { f: FilaPersonal }) {
+export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
   const [categoria, setCategoria] = useState(f.categoria);
   const [pendiente, empezar] = useTransition();
   const [quitada, setQuitada] = useState(false);
@@ -47,7 +48,7 @@ export function FilaGasto({ f }: { f: FilaPersonal }) {
       onChange={(e) => { setCategoria(e.target.value); empezar(() => cambiarCategoria(f.id, e.target.value)); }}
       className={`sel -ml-1.5 ${grupo === "sin" ? "rounded-full bg-marca/15 font-medium text-marca" : ""}`}
     >
-      {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+      {categoriasPara(rol, categoria).map((c) => <option key={c}>{c}</option>)}
     </select>
   ) : <span>{categoria}</span>;
 

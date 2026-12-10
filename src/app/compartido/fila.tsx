@@ -3,7 +3,7 @@
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
-import { LISTA_CATEGORIAS, SIN_CATEGORIA } from "@/lib/categorias";
+import { categoriasPara, SIN_CATEGORIA } from "@/lib/categorias";
 import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
 
 export interface FilaVista {
@@ -47,7 +47,7 @@ export function FilaCompartida({ f }: { f: FilaVista }) {
               onChange={(e) => { setCategoria(e.target.value); empezar(() => cambiarCategoria(f.id, e.target.value)); }}
               className="sel -my-1 !px-1 text-xs text-tenue"
             >
-              {LISTA_CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+              {categoriasPara("yo", categoria).map((c) => <option key={c}>{c}</option>)}
             </select>
           ) : <span>· {categoria}</span>)}
         </span>
