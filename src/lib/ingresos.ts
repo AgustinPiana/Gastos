@@ -2,8 +2,8 @@ import type { Rol } from "./acceso";
 
 /** Sin base de datos: lo usan también los componentes del navegador. */
 
-/** Quién sigue ingresos y deudas ("me deben"). Agus solo sigue gastos. */
-export const sigueIngresos = (rol: Rol) => rol === "pareja";
+/** Quién sigue ingresos y deudas ("me deben"). Hoy los dos; queda la función por si alguno no lo quiere ver. */
+export const sigueIngresos = (rol: Rol) => rol === "yo" || rol === "pareja";
 
 /** Categoría de un ingreso que saldó una deuda: no suma como ingreso. No se elige a mano. */
 export const DEVOLUCION = "Devolución";

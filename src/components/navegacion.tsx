@@ -4,6 +4,7 @@ import { HeartHandshake, LayoutGrid, LogOut, Menu, Plus, Sparkles, User } from "
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { salir } from "@/app/entrar/acciones";
+import { sigueIngresos } from "@/lib/ingresos";
 import { DE_INGRESOS, DEL_TITULAR, PRINCIPALES } from "./enlaces";
 import { MarcaLinguini } from "./logo";
 
@@ -41,7 +42,7 @@ export function NavLateral({ rol, nombre, puedeCambiar }: { rol: Rol; nombre: st
       <nav className="flex flex-col gap-1">{PRINCIPALES.map(item)}</nav>
       <nav className="flex flex-col gap-1">
         <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-tenue/70 uppercase">Tus cuentas</p>
-        {[...(rol === "pareja" ? DE_INGRESOS : []), ...DEL_TITULAR].map(item)}
+        {[...(sigueIngresos(rol) ? DE_INGRESOS : []), ...DEL_TITULAR].map(item)}
       </nav>
       <form action={salir} className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-superficie-2 px-3 py-2.5">
         <span className="min-w-0 truncate text-sm">
