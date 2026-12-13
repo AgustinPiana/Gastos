@@ -1,5 +1,6 @@
 import { HandCoins, Plus } from "lucide-react";
 import { io } from "next/cache";
+import { diaYFecha } from "@/lib/fechas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -26,7 +27,7 @@ export default function Ingresos({ searchParams }: PageProps<"/ingresos">) {
   );
 }
 
-const fechaCorta = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+const fechaCorta = diaYFecha;
 
 async function Contenido({ searchParams }: Pick<PageProps<"/ingresos">, "searchParams">) {
   await io();
@@ -94,7 +95,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/ingresos">, "searchP
             ))}
             {cobradas.filter((d) => !d.cobroId).map((d) => (
               <li key={`d${d.id}`} className="fila-tabla flex items-center gap-3 py-3 text-sm">
-                <span className="cifra w-11 shrink-0 text-xs text-tenue">{fechaCorta(d.cobradaEl!)}</span>
+                <span className="cifra w-[4.5rem] shrink-0 text-xs text-tenue">{fechaCorta(d.cobradaEl!)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{d.quien} te pagó</span>
                   <span className="block text-xs text-tenue">Devolución · {d.gasto} · marcado a mano</span>

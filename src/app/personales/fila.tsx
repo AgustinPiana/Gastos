@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff, HandCoins, Trash2 } from "lucide-react";
+import { diaSemana } from "@/lib/fechas";
 import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
@@ -59,11 +60,11 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
   return (
     <>
     <tr className={`${deudasAbiertas ? "" : "fila-tabla"} align-middle ${pendiente ? "opacity-50" : ""}`}>
-      <td className="cifra py-2.5 pr-3 text-xs text-tenue">{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
+      <td className="cifra hidden py-2.5 pr-3 text-xs text-tenue sm:table-cell"><span className="block">{diaSemana(f.fecha)}</span>{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
       <td className="py-2.5 pr-3">
         <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable} className="font-medium" />
         <span className="block text-xs text-tenue">
-          {f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
+          <span className="cifra sm:hidden">{diaSemana(f.fecha)} {f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)} · </span>{f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
         </span>
         {f.deudas && <ResumenDeudas total={f.total} deudas={f.deudas} />}
         <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">

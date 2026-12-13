@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { diaYFecha } from "@/lib/fechas";
 import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
@@ -12,7 +13,7 @@ import { corregirMovimiento, quitarManual, recordarCategoria } from "./acciones"
 
 const plata = (n: number, moneda = "ARS") =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, maximumFractionDigits: moneda === "ARS" ? 0 : 2 }).format(n);
-const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+const fechaCorta = (iso: string) => `${diaYFecha(iso)}/${iso.slice(2, 4)}`;
 
 const OTROS_TIPOS: Partial<Record<TipoMovimiento, string>> = {
   transferencia_propia: "Entre tus cuentas",

@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, FileText, Upload } from "lucide-react";
+import { diaYFecha } from "@/lib/fechas";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
@@ -35,7 +36,7 @@ const NO_CUENTAN: Partial<Record<TipoMovimiento, string>> = {
   pago_pareja: "Entre ustedes",
 };
 
-const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const fechaCorta = diaYFecha;
 
 function decisionInicial(f: FilaPropuesta): Decision | null {
   if (!f.propuesta) return null;

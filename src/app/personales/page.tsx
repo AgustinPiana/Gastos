@@ -129,7 +129,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-tenue">
-                <th className="py-2 pr-3 font-medium">Fecha</th>
+                <th className="hidden py-2 pr-3 font-medium sm:table-cell">Fecha</th>
                 <th className="py-2 pr-3 font-medium">Gasto</th>
                 <th className="hidden py-2 pr-3 font-medium md:table-cell">Categoría</th>
                 <th className="hidden py-2 pr-3 font-medium md:table-cell">Tipo</th>
@@ -162,7 +162,8 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
             </tbody>
             <tfoot>
               <tr className="text-sm">
-                <td colSpan={2} className="pt-3 font-medium md:hidden">Total</td>
+                <td className="pt-3 font-medium sm:hidden">Total</td>
+                <td colSpan={2} className="hidden pt-3 font-medium sm:table-cell md:hidden">Total</td>
                 <td colSpan={4} className="hidden pt-3 font-medium md:table-cell">Total · {filas.length} gastos</td>
                 <td className="cifra pt-3 text-right font-semibold">{plata(total)}</td>
                 <td />

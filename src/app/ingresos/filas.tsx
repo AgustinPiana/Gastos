@@ -47,7 +47,7 @@ export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA
   const devolucion = categoria === DEVOLUCION;
   return (
     <li className={`fila-tabla flex items-center gap-3 py-3 text-sm ${pendiente ? "opacity-50" : ""}`}>
-      <span className="cifra w-11 shrink-0 text-xs text-tenue">{fecha}</span>
+      <span className="cifra w-[4.5rem] shrink-0 text-xs text-tenue">{fecha}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{nombre}</span>
         {devolucion ? (

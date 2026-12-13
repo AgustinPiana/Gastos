@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
 import { io } from "next/cache";
+import { diaYFecha } from "@/lib/fechas";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GraficoCategorias, GraficoMeses } from "@/components/graficos";
@@ -14,7 +15,7 @@ import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const nombreMes = (p: string) => `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const fechaCorta = diaYFecha;
 
 /** Color de cada grupo: un punto al lado del nombre, nunca el texto. */
 const COLOR_GRUPO: Record<Grupo, string> = {
@@ -216,7 +217,7 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <ul className="text-sm">
             {d.ultimos.map((f, n) => (
               <li key={`${f.fecha}-${n}`} className="fila-tabla flex items-center gap-3 py-2.5">
-                <span className="cifra w-11 shrink-0 text-xs text-tenue">{fechaCorta(f.fecha)}</span>
+                <span className="cifra w-[4.5rem] shrink-0 text-xs text-tenue">{fechaCorta(f.fecha)}</span>
                 <span className="min-w-0 flex-1 truncate">{nombreVisible(f.comercio)}</span>
                 {f.destino === "compartido" ? (
                   <span className="chip bg-compartido/15 text-compartido">Compartido</span>
