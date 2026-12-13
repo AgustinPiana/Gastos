@@ -8,6 +8,8 @@ import { exigirAcceso } from "@/lib/acceso";
 import { categoriasPara, GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA, type Grupo } from "@/lib/categorias";
 import { hoyAR } from "@/lib/manual";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
+import { deudasDeGastos } from "@/lib/deudas";
+import { sigueIngresos } from "@/lib/ingresos";
 import { gastosPersonales, periodosDe } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 import { COLOR_GRUPO, FilaGasto } from "./fila";
@@ -48,6 +50,10 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
     && (!categoria || (f.categoria ?? SIN_CATEGORIA) === categoria)
     && (!tipo || (f.destino === "compartido") === (tipo === "compartido")));
   const filtrando = Boolean(texto || categoria || tipo || sacados);
+  // "me deben": solo en gastos personales comunes de quien sigue deudas
+  const conDeudas = sigueIngresos(rol);
+  const puedeDeber = (f: (typeof filas)[number]) => conDeudas && f.destino !== "compartido" && f.tipo === "gasto";
+  const deudas = conDeudas ? await deudasDeGastos(rol, filas.filter(puedeDeber).map((f) => f.id)) : [];
 
   const total = filas.reduce((t, f) => t + f.monto, 0);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
@@ -135,7 +141,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
               {filas.map((f) => (
                 <FilaGasto
                   rol={rol}
-                  key={`${f.id}|${f.categoria}`}
+                  key={`${f.id}|${f.categoria}|${f.leDeben}`}
                   f={{
                     id: f.id, fecha: f.fecha,
                     descripcion: nombreDeGasto(f),
@@ -147,6 +153,9 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                     ].filter(Boolean).join(" · "),
                     categoria: f.categoria ?? SIN_CATEGORIA, compartido: f.destino === "compartido",
                     monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual", sacado: sacados,
+                    deudas: puedeDeber(f)
+                      ? deudas.filter((x) => x.movimientoId === f.id).map((x) => ({ id: x.id, quien: x.quien, monto: x.monto, cobrada: Boolean(x.cobradaEl) }))
+                      : undefined,
                   }}
                 />
               ))}

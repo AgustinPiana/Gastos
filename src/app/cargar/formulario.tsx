@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, HeartHandshake, User } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, HeartHandshake, User, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { Rol } from "@/lib/acceso";
 import { categoriasPara } from "@/lib/categorias";
+import { CATEGORIAS_INGRESO, sigueIngresos } from "@/lib/ingresos";
+import { cargarIngreso } from "../ingresos/acciones";
 import { cargarGasto, cargarPlata, type Resultado } from "./acciones";
 
-export type Modo = "personal" | "compartido" | "plata";
+export type Modo = "personal" | "compartido" | "plata" | "ingreso";
 
 const hoy = () => {
   const d = new Date();
@@ -62,11 +64,12 @@ export function FormularioCarga({ rol, otro, inicial }: { rol: Rol; otro: string
   const [modo, setModo] = useState<Modo>(inicial);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid gap-2 ${sigueIngresos(rol) ? "grid-cols-4" : "grid-cols-3"}`}>
         {([
           ["personal", "Gasto mío", User],
           ["compartido", "Compartido", HeartHandshake],
           ["plata", `Plata con ${otro}`, ArrowUpRight],
+          ...(sigueIngresos(rol) ? [["ingreso", "Ingreso", Wallet] as const] : []),
         ] as const).map(([m, texto, Icono]) => (
           <button
             key={m} type="button" onClick={() => setModo(m)} aria-pressed={modo === m}
@@ -79,7 +82,7 @@ export function FormularioCarga({ rol, otro, inicial }: { rol: Rol; otro: string
           </button>
         ))}
       </div>
-      {modo === "plata" ? <FormPlata otro={otro} /> : <FormGasto key={modo} rol={rol} otro={otro} compartido={modo === "compartido"} />}
+      {modo === "plata" ? <FormPlata otro={otro} /> : modo === "ingreso" ? <FormIngreso /> : <FormGasto key={modo} rol={rol} otro={otro} compartido={modo === "compartido"} />}
     </div>
   );
 }
@@ -108,6 +111,13 @@ function FormGasto({ rol, otro, compartido }: { rol: Rol; otro: string; comparti
           <input name="fecha" type="date" required defaultValue={hoy()} className="campo" />
         </label>
       </div>
+      {!compartido && sigueIngresos(rol) && (
+        <label className="block">
+          <span className="etiqueta">¿Pagaste por otros? (opcional)</span>
+          <input name="deben" placeholder="Quiénes te deben: Sofi, Caro" className="campo" maxLength={200} />
+          <span className="mt-1 block text-xs text-tenue">Se reparte en partes iguales y tu gasto queda en tu parte. Los montos se cambian en Personales.</span>
+        </label>
+      )}
       {compartido && (
         <>
           <div>
@@ -175,6 +185,36 @@ function FormPlata({ otro }: { otro: string }) {
         {" "}Entra en la cuenta de Compartidos.
       </p>
       <button disabled={enviando} className="btn w-full !py-3 !text-base">{enviando ? "Guardando…" : "Anotar"}</button>
+      <Mensaje res={res} />
+    </form>
+  );
+}
+
+function FormIngreso() {
+  const [res, accion, enviando] = useActionState(cargarIngreso, null);
+  return (
+    <form action={accion} className="panel space-y-4">
+      <CampoMonto />
+      <label className="block">
+        <span className="etiqueta">Qué fue</span>
+        <input name="descripcion" required placeholder="Sueldo, venta, regalo…" className="campo" />
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label>
+          <span className="etiqueta">Categoría</span>
+          <select name="categoria" defaultValue="Sueldo" className="campo">
+            {CATEGORIAS_INGRESO.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="etiqueta">Fecha</span>
+          <input name="fecha" type="date" required defaultValue={hoy()} className="campo" />
+        </label>
+      </div>
+      <p className="text-xs leading-relaxed text-tenue">
+        Si alguien te devuelve plata que le pusiste, no lo cargues acá: marcalo como pagado en <Link href="/ingresos" className="text-marca hover:underline">Ingresos → Te deben</Link>.
+      </p>
+      <button disabled={enviando} className="btn w-full !py-3 !text-base">{enviando ? "Guardando…" : "Guardar ingreso"}</button>
       <Mensaje res={res} />
     </form>
   );

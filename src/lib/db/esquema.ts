@@ -53,6 +53,19 @@ export const ESQUEMA = [
   // 2026-12: gastos que no cuentan. Se guarda el tipo que tenían para poder volver a contarlos
   `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS tipo_antes text`,
   `CREATE TABLE IF NOT EXISTS migraciones (nombre text PRIMARY KEY, hecha_en timestamptz NOT NULL DEFAULT now())`,
+  // 2026-12: "me deben". Pagaste por otros (un restorán con amigas): lo de ellas no es gasto tuyo,
+  // queda como deuda hasta que te lo pagan. cobro_id es el ingreso que la saldó, si se sabe.
+  `CREATE TABLE IF NOT EXISTS deudas (
+    id            serial PRIMARY KEY,
+    movimiento_id text NOT NULL REFERENCES movimientos(id) ON DELETE CASCADE,
+    de            text NOT NULL,
+    quien         text NOT NULL,
+    monto         numeric(14,2) NOT NULL CHECK (monto > 0),
+    cobrada_el    date,
+    cobro_id      text REFERENCES movimientos(id) ON DELETE SET NULL,
+    creada_en     timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS deudas_movimiento ON deudas (movimiento_id)`,
 ];
 
 /**

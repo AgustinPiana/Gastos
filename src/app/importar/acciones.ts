@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
+import { enlazarCobrosImportados } from "@/lib/deudas";
+import { sigueIngresos } from "@/lib/ingresos";
 import { opcionesDeLectura } from "@/lib/config";
 import { alLadoDelTitular, esDeResumenDe, idSegun } from "@/lib/importacion";
 import { procesarArchivos } from "@/lib/parsers";
@@ -101,6 +103,9 @@ export async function confirmarImportacion(enviados: MovimientoConfirmado[], reg
   const n = await guardarReglas(reglas);
   // la transferencia real reemplaza al "saldamos" cargado a mano
   const saldados = await quitarPagosManualesRepetidos(movs);
+  // "me pagó" marcado a mano + la transferencia que llega ahora en el resumen: se enlazan
+  if (sigueIngresos(rol)) await enlazarCobrosImportados(rol, movs);
+  revalidatePath("/ingresos");
   revalidatePath("/");
   revalidatePath("/compartido");
   revalidatePath("/movimientos");

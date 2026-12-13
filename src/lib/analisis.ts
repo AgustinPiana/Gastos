@@ -1,4 +1,5 @@
 import { grupoDe, SIN_CATEGORIA, type Grupo } from "./categorias";
+import { DEVOLUCION } from "./ingresos";
 import type { Fuente, TipoMovimiento } from "./tipos";
 
 /** Lo mínimo de cada movimiento que necesita el dashboard. */
@@ -42,6 +43,8 @@ export interface Mes {
   faltan: Fuente[];
   /** Reservas y dólares netos del mes (positivo = guardaste). */
   ahorro: number;
+  /** Lo que entró (sueldo, ventas…), sin las devoluciones de deudas: esas ya se descontaron del gasto. */
+  ingresos: number;
 }
 
 export interface Comparacion {
@@ -121,6 +124,7 @@ function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] {
       // si el mes se cargó a mano en la app, no falta nada; si se importó algún resumen, avisa de los otros
       faltan: [...fuentes].some((x) => esperadas.includes(x)) ? esperadas.filter((x) => !fuentes.has(x)) : [],
       ahorro: del.filter((f) => f.tipo === "ahorro").reduce((s, f) => s + f.montoArs, 0),
+      ingresos: -del.filter((f) => f.tipo === "ingreso" && f.categoria !== DEVOLUCION).reduce((s, f) => s + f.montoArs, 0),
     };
   });
 }

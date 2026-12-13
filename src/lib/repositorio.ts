@@ -1,5 +1,6 @@
 import type { Rol } from "./acceso";
 import { db } from "./db";
+import { SQL_LE_DEBEN } from "./deudas";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
 import type { FilaSaldo } from "./saldo";
@@ -123,7 +124,7 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
   return b.query(`
     SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion,
       coalesce(lower(nota), comercio) AS comercio,
-      coalesce(monto_ars, 0)::float8 AS "montoArs", destino, categoria,
+      (coalesce(monto_ars, 0) - ${SQL_LE_DEBEN})::float8 AS "montoArs", destino, categoria,
       (CASE WHEN $1 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia"
     FROM movimientos
     WHERE periodo >= to_char(now() - interval '13 months', 'YYYY-MM')
@@ -341,15 +342,18 @@ export interface GastoPersonal {
   id: string;
   fecha: string;
   fuente: Fuente;
+  tipo: TipoMovimiento;
   descripcion: string;
   comercio: string;
   categoria: string | null;
   destino: Destino | null;
   nota: string | null;
   referencia: string | null;
-  /** lo que te toca: el total en lo personal, tu parte en lo compartido */
+  /** lo que te toca: el total en lo personal (menos lo que te deben), tu parte en lo compartido */
   monto: number;
   total: number;
+  /** lo que otros te deben de este gasto (pagaste por ellos) */
+  leDeben: number;
   editable: boolean;
 }
 
@@ -360,10 +364,10 @@ export interface GastoPersonal {
 export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos: boolean, sacados = false): Promise<GastoPersonal[]> {
   const b = await db();
   return b.query(`
-    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, descripcion, comercio, categoria, destino, nota, referencia,
+    SELECT id, to_char(fecha, 'YYYY-MM-DD') AS fecha, fuente, tipo, descripcion, comercio, categoria, destino, nota, referencia,
       (coalesce(monto_ars, 0) * CASE WHEN destino = 'compartido'
-        THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END)::float8 AS monto,
-      coalesce(monto_ars, 0)::float8 AS total,
+        THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END - ${SQL_LE_DEBEN})::float8 AS monto,
+      coalesce(monto_ars, 0)::float8 AS total, ${SQL_LE_DEBEN}::float8 AS "leDeben",
       TRUE AS editable
     FROM movimientos
     WHERE periodo = $2 AND fuente <> 'planilla'

@@ -1,11 +1,12 @@
 "use client";
 
-import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { Eye, EyeOff, HandCoins, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
 import { categoriasPara, GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
 import { cambiarCategoria, contarGasto, quitarCargado } from "../cargar/acciones";
+import { EditorDeudas, ResumenDeudas, type DeudaFila } from "./me-deben";
 
 export interface FilaPersonal {
   id: string;
@@ -22,6 +23,8 @@ export interface FilaPersonal {
   borrable: boolean;
   /** está en la lista de lo que no cuenta */
   sacado?: boolean;
+  /** quiénes te deben de este gasto; undefined = esta persona no sigue deudas o no se puede */
+  deudas?: DeudaFila[];
 }
 
 export const COLOR_GRUPO: Record<Grupo, string> = {
@@ -39,6 +42,7 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
   const [categoria, setCategoria] = useState(f.categoria);
   const [pendiente, empezar] = useTransition();
   const [quitada, setQuitada] = useState(false);
+  const [deudasAbiertas, setDeudasAbiertas] = useState(false);
   if (quitada) return null;
   const grupo = grupoDe(categoria);
 
@@ -53,13 +57,15 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
   ) : <span>{categoria}</span>;
 
   return (
-    <tr className={`fila-tabla align-middle ${pendiente ? "opacity-50" : ""}`}>
+    <>
+    <tr className={`${deudasAbiertas ? "" : "fila-tabla"} align-middle ${pendiente ? "opacity-50" : ""}`}>
       <td className="cifra py-2.5 pr-3 text-xs text-tenue">{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
       <td className="py-2.5 pr-3">
         <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable} className="font-medium" />
         <span className="block text-xs text-tenue">
           {f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
         </span>
+        {f.deudas && <ResumenDeudas total={f.total} deudas={f.deudas} />}
         <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
           {selector}
           <span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span>
@@ -69,6 +75,15 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
       <td className="hidden py-2.5 pr-3 md:table-cell"><span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span></td>
       <td className={`cifra py-2.5 text-right font-medium ${f.sacado ? "text-tenue line-through" : ""}`}>{plata(f.monto)}</td>
       <td className="w-[4.5rem] py-2 text-right whitespace-nowrap">
+        {f.deudas && !f.sacado && (
+          <button
+            aria-label="Me deben" title="Me deben: pagaste por otros" aria-expanded={deudasAbiertas}
+            onClick={() => setDeudasAbiertas(!deudasAbiertas)}
+            className={`inline-grid size-8 place-items-center rounded-full hover:bg-superficie-2 ${f.deudas.length || deudasAbiertas ? "text-marca" : "text-tenue hover:text-tinta"}`}
+          >
+            <HandCoins className="size-4" />
+          </button>
+        )}
         {f.editable && (
           <button
             aria-label={f.sacado ? "Volver a contar" : "Que no cuente"} title={f.sacado ? "Volver a contar" : "Que no cuente (ni tuyo ni compartido)"}
@@ -89,5 +104,13 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
         )}
       </td>
     </tr>
+    {deudasAbiertas && f.deudas && (
+      <tr className="fila-tabla">
+        <td colSpan={6} className="pb-3">
+          <EditorDeudas movimientoId={f.id} total={f.total} deudas={f.deudas} cerrar={() => setDeudasAbiertas(false)} />
+        </td>
+      </tr>
+    )}
+    </>
   );
 }

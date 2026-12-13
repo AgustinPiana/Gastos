@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
+import { guardarDeudas } from "@/lib/deudas";
+import { parteIgual, sigueIngresos } from "@/lib/ingresos";
 import { gastoManual, leerMonto, MOTIVOS, plataManual, type Motivo, type Reparto } from "@/lib/manual";
 import { actualizarMovimiento, guardarMovimientos, puedeEditar, quitarManualDe } from "@/lib/repositorio";
 
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/personales", "/compartido", "/movimientos"]) revalidatePath(r);
+  for (const r of ["/", "/personales", "/compartido", "/movimientos", "/ingresos"]) revalidatePath(r);
 };
 
 const fechaValida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f));
@@ -34,8 +36,17 @@ export async function cargarGasto(_: Resultado, form: FormData): Promise<Resulta
     pagoYo: form.get("pago") !== "otro",
   });
   await guardarMovimientos([m]);
+  // "¿pagaste por otros?": partes iguales entre quienes te deben y vos
+  const deben = String(form.get("deben") ?? "").split(/[,;\n]| y /).map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  let extra = "";
+  if (deben.length && m.destino === "personal" && sigueIngresos(rol)) {
+    const parte = parteIgual(monto, deben.length);
+    if (!(await guardarDeudas(rol, m.id, deben.map((quien) => ({ quien, monto: parte }))))) {
+      extra = ` Te deben ${deben.length === 1 ? deben[0] : `${deben.slice(0, -1).join(", ")} y ${deben.at(-1)}`} (${new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(parte)} cada uno).`;
+    }
+  }
   revalidar();
-  return { ok: true, mensaje: `Listo: ${descripcion}${m.destino === "compartido" ? " (compartido)" : ""}.` };
+  return { ok: true, mensaje: `Listo: ${descripcion}${m.destino === "compartido" ? " (compartido)" : ""}.${extra}` };
 }
 
 export async function cargarPlata(_: Resultado, form: FormData): Promise<Resultado> {

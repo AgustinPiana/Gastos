@@ -7,6 +7,8 @@ import { ChipVariacion, plata } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
 import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
+import { deudasPendientes } from "@/lib/deudas";
+import { sigueIngresos } from "@/lib/ingresos";
 import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 
@@ -37,7 +39,11 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { mes } = await searchParams;
   const rol = await exigirAcceso();
   const titular = rol === "yo";
-  const [filas, sinCategoria] = await Promise.all([movimientosParaAnalisis(rol), contarSinCategoria(rol)]);
+  const conIngresos = sigueIngresos(rol);
+  const [filas, sinCategoria, pendientes] = await Promise.all([
+    movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [],
+  ]);
+  const teDeben = pendientes.reduce((s, x) => s + x.monto, 0);
   // la pareja carga a mano: no hay resúmenes que puedan faltar
   const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined, titular ? FUENTES_ESPERADAS : []);
 
@@ -98,6 +104,10 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Dato color="bg-serie-personal" rotulo="Personal" valor={plata(d.mes.personal)} />
             <Dato color="bg-serie-compartido" rotulo="Tu parte de lo compartido" valor={plata(d.mes.compartidoMio)} extra={`de ${plata(d.mes.compartidoTotal)}`} />
+            {conIngresos && d.mes.ingresos > 0 && <Dato color="bg-compartido" rotulo="Entró" valor={plata(d.mes.ingresos)} href={`/ingresos?mes=${d.periodo}`} />}
+            {conIngresos && teDeben > 0 && (
+              <Dato color="bg-acento" rotulo="Te deben" valor={plata(teDeben)} extra={[...new Set(pendientes.map((x) => x.quien))].slice(0, 3).join(", ")} href="/ingresos" />
+            )}
             {d.mes.ahorro !== 0 && <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))} />}
           </dl>
         </section>
@@ -231,12 +241,18 @@ function FlechaMes({ href, etiqueta, children }: { href?: string; etiqueta: stri
   );
 }
 
-function Dato({ color, rotulo, valor, extra }: { color: string; rotulo: string; valor: string; extra?: string }) {
-  return (
-    <div className="rounded-xl bg-superficie-2 px-4 py-3">
+function Dato({ color, rotulo, valor, extra, href }: { color: string; rotulo: string; valor: string; extra?: string; href?: string }) {
+  const contenido = (
+    <>
       <dt className="flex items-center gap-2 text-xs text-tenue"><i className={`size-2 rounded-full ${color}`} />{rotulo}</dt>
       <dd className="cifra mt-1 text-lg font-semibold">{valor}</dd>
-      {extra && <dd className="text-xs text-tenue">{extra}</dd>}
+      {extra && <dd className="truncate text-xs text-tenue">{extra}</dd>}
+    </>
+  );
+  return (
+    <div className={`relative rounded-xl bg-superficie-2 px-4 py-3 ${href ? "transition hover:bg-linea" : ""}`}>
+      {contenido}
+      {href && <Link href={href} aria-label={`Ver: ${rotulo}`} className="absolute inset-0 rounded-xl" />}
     </div>
   );
 }
