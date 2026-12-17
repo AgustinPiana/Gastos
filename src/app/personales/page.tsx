@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { io } from "next/cache";
+import { FilasQueQuedan } from "@/components/filas-que-quedan";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
@@ -138,7 +139,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
               </tr>
             </thead>
             <tbody>
-              {filas.map((f) => (
+              <FilasQueQuedan clave={`${texto}|${categoria}|${tipo}|${periodo}|${conCompartidos}|${sacados}`} filas={filas.map((f) => ({ id: f.id, nodo: (
                 <FilaGasto
                   rol={rol}
                   key={`${f.id}|${f.categoria}|${f.leDeben}`}
@@ -158,7 +159,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                       : undefined,
                   }}
                 />
-              ))}
+              ) }))} />
             </tbody>
             <tfoot>
               <tr className="text-sm">

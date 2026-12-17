@@ -1,5 +1,6 @@
 import { Search, Tags } from "lucide-react";
 import { io } from "next/cache";
+import { FilasQueQuedan } from "@/components/filas-que-quedan";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Encabezado, plata } from "@/components/ui";
@@ -111,7 +112,9 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
             </thead>
             <tbody>
               {/* la key cambia con la clasificación: si una regla corrige la fila desde otra, se redibuja */}
-              {filas.map((f) => <FilaMovimiento rol={rol} key={`${f.id}|${f.destino}|${f.categoria}|${f.parteMia}`} m={f} apodo={apodo} />)}
+              <FilasQueQuedan clave={`${mes}|${q ?? ""}|${destino ?? ""}|${sin}`} filas={filas.map((f) => ({
+                id: f.id, nodo: <FilaMovimiento rol={rol} key={`${f.id}|${f.destino}|${f.categoria}|${f.parteMia}`} m={f} apodo={apodo} />,
+              }))} />
             </tbody>
           </table>
         )}

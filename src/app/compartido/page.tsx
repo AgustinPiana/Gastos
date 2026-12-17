@@ -1,5 +1,6 @@
 import { ArrowUpRight, Plus } from "lucide-react";
 import { io } from "next/cache";
+import { FilasQueQuedan } from "@/components/filas-que-quedan";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Filtros } from "@/components/filtros";
@@ -143,7 +144,7 @@ async function Cuenta({ searchParams }: Pick<PageProps<"/compartido">, "searchPa
           <p className="py-6 text-sm text-tenue">{filtrando ? "Nada con esos filtros en este mes." : "Nada cargado todavía. Empezá con «Gasto compartido»."}</p>
         ) : (
           <ul className="text-sm">
-            {historial.map((f) => <FilaCompartida key={f.id} f={vista(f, rol, otro)} />)}
+            <FilasQueQuedan clave={`${periodo}|${texto}|${categoria}|${quien}|${tipo}`} filas={historial.map((f) => ({ id: f.id, nodo: <FilaCompartida key={f.id} f={vista(f, rol, otro)} /> }))} />
           </ul>
         )}
         <p className="mt-3 text-xs text-tenue">
