@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* sin zoom con doble toque (y sin la demora de 300 ms que trae) */
+html {
+  touch-action: manipulation;
+}
+
 :root {
   color-scheme: dark;
   --papel: #0b0e14; /* fondo de la app */
