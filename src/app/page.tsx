@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
 import { io } from "next/cache";
 import { diaYFecha } from "@/lib/fechas";
 import Link from "next/link";
@@ -10,7 +10,9 @@ import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { deudasPendientes } from "@/lib/deudas";
 import { sigueIngresos } from "@/lib/ingresos";
-import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
+import { hoyAR } from "@/lib/manual";
+import { proximasCuotas, type ProximasCuotas } from "@/lib/cuotas";
+import { contarSinCategoria, cuotasDeTarjetas, movimientosParaAnalisis } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -41,10 +43,12 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const rol = await exigirAcceso();
   const titular = rol === "yo";
   const conIngresos = sigueIngresos(rol);
-  const [filas, sinCategoria, pendientes] = await Promise.all([
+  const [filas, sinCategoria, pendientes, tarjetas] = await Promise.all([
     movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [],
+    titular ? cuotasDeTarjetas(rol) : null,
   ]);
   const teDeben = pendientes.reduce((s, x) => s + x.monto, 0);
+  const cuotas = tarjetas && proximasCuotas(tarjetas.filas, tarjetas.ultimos, hoyAR().slice(0, 7));
   // la pareja carga a mano: no hay resúmenes que puedan faltar
   const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined, titular ? FUENTES_ESPERADAS : []);
 
@@ -133,6 +137,8 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
             ))}
           </ul>
         </section>
+
+        {cuotas && cuotas.meses.length > 0 && <PanelCuotas cuotas={cuotas} />}
 
         {/* Evolución */}
         <section className="panel min-w-0 lg:col-span-2">
@@ -231,6 +237,27 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Lo que ya está comprometido en cuotas, los próximos tres meses. */
+function PanelCuotas({ cuotas }: { cuotas: ProximasCuotas }) {
+  return (
+    <section className="panel min-w-0 lg:col-span-3">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="size-4 text-marca" />Cuotas que se vienen</h2>
+        <Link href="/cuotas" className="text-xs font-medium text-marca hover:underline">Ver todas</Link>
+      </div>
+      <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-3">
+        {cuotas.meses.slice(0, 3).map((m) => (
+          <li key={m.periodo} className="fila-tabla flex items-baseline justify-between gap-3 py-2.5 sm:block sm:border-0 sm:py-0">
+            <span className="inline-block text-sm text-tenue first-letter:uppercase">{nombreMes(m.periodo)}</span>
+            <span className="cifra text-lg font-semibold sm:mt-1 sm:!block sm:text-2xl">{plata(m.total)}</span>
+          </li>
+        ))}
+      </ul>
+      {cuotas.meses.length > 3 && <p className="mt-3 text-sm text-tenue">En total debés {plata(cuotas.total)}, hasta {nombreMes(cuotas.meses.at(-1)!.periodo)}.</p>}
+    </section>
   );
 }
 

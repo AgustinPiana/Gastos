@@ -1,5 +1,6 @@
 import type { Rol } from "./acceso";
 import { db } from "./db";
+import type { FilaCuota } from "./cuotas";
 import { SQL_LE_DEBEN } from "./deudas";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
@@ -132,6 +133,24 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
       AND tipo <> 'pago_pareja'
       AND fuente <> 'planilla' -- la planilla vieja solo tiene lo compartido: entra en el saldo, no en el dashboard
     ORDER BY fecha`, [rol]);
+}
+
+/** Cuotas de tarjeta (las tarjetas son de quien las importa) y el último resumen cargado de cada una. */
+export async function cuotasDeTarjetas(rol: Rol): Promise<{ filas: FilaCuota[]; ultimos: { fuente: Fuente; periodo: string }[] }> {
+  const b = await db();
+  const [filas, ultimos] = await Promise.all([
+    b.query<FilaCuota>(`
+      SELECT id, fuente, periodo, to_char(fecha, 'YYYY-MM-DD') AS fecha, coalesce(nullif(nota, ''), descripcion) AS nombre,
+        comercio, referencia, monto_ars::float8 AS "montoArs", cuota_actual AS actual, cuota_total AS total,
+        tipo, destino, parte_mia::float8 AS "parteMia"
+      FROM movimientos
+      WHERE cuota_total > 1 AND fuente IN ('santander', 'macro') AND de = $1
+        AND tipo IN ('gasto', 'excluido') AND monto_ars > 0`, [rol]),
+    b.query<{ fuente: Fuente; periodo: string }>(`
+      SELECT fuente, max(periodo) AS periodo FROM movimientos
+      WHERE fuente IN ('santander', 'macro') AND de = $1 GROUP BY fuente`, [rol]),
+  ]);
+  return { filas, ultimos };
 }
 
 // ─── Saldo con tu pareja ────────────────────────────────────────────────────

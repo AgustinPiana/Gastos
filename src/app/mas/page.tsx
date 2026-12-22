@@ -1,7 +1,7 @@
 import { ChevronRight, LogOut, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { DE_INGRESOS, DEL_TITULAR } from "@/components/enlaces";
+import { DE_INGRESOS, DE_TARJETAS, DEL_TITULAR } from "@/components/enlaces";
 import { sigueIngresos } from "@/lib/ingresos";
 import { Encabezado } from "@/components/ui";
 import { contraseniaCompartida, rolActual } from "@/lib/acceso";
@@ -26,7 +26,7 @@ async function Opciones() {
   return (
     <div className="space-y-4">
       <nav className="panel !p-2">
-        {[...(sigueIngresos(rol) ? DE_INGRESOS : []), ...DEL_TITULAR].map(({ href, texto, Icono }) => (
+        {[...(sigueIngresos(rol) ? DE_INGRESOS : []), ...(rol === "yo" ? DE_TARJETAS : []), ...DEL_TITULAR].map(({ href, texto, Icono }) => (
           <Link key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-3.5 hover:bg-superficie-2">
             <span className="grid size-9 place-items-center rounded-full bg-superficie-2 text-marca"><Icono className="size-[18px]" /></span>
             <span className="flex-1 font-medium">{texto}</span>

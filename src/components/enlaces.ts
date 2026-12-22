@@ -1,4 +1,4 @@
-import { ArrowLeftRight, HeartHandshake, LayoutGrid, Sparkles, Upload, User, Wallet, Wand2 } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, HeartHandshake, LayoutGrid, Sparkles, Upload, User, Wallet, Wand2 } from "lucide-react";
 
 /** Secciones de la app (se usan en la barra lateral, las pestañas y la página "Más"). */
 export const PRINCIPALES = [
@@ -15,6 +15,9 @@ export const DEL_TITULAR = [
   { href: "/importar", texto: "Importar", Icono: Upload },
   { href: "/reglas", texto: "Reglas", Icono: Wand2 },
 ];
+
+/** Solo para quien importa tarjetas. */
+export const DE_TARJETAS = [{ href: "/cuotas", texto: "Cuotas", Icono: CalendarClock }];
 
 /** Solo para quien sigue ingresos y deudas (ver sigueIngresos). */
 export const DE_INGRESOS = [{ href: "/ingresos", texto: "Ingresos", Icono: Wallet }];
