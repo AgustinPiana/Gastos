@@ -27,11 +27,26 @@ export function FilasQueQuedan({ clave, filas }: { clave: string; filas: FilaQue
     if (clave !== claveVista) {
       setVistas(filas);
     } else {
-      const nuevas = new Map(filas.map((f) => [f.id, f]));
-      const ya = new Set(vistas.map((f) => f.id));
-      setVistas([...vistas.map((f) => nuevas.get(f.id) ?? f), ...filas.filter((f) => !ya.has(f.id))]);
+      setVistas(mezclar(vistas, filas));
     }
   }
 
   return vistas.map((f) => <Fragment key={f.id}>{f.nodo}</Fragment>);
+}
+
+/**
+ * Sigue el orden nuevo (así un gasto recién cargado aparece en su fecha, no al final) y vuelve a
+ * meter las filas que ya no coinciden con el filtro justo después de la que tenían antes.
+ */
+export function mezclar<T extends { id: string }>(vistas: T[], filas: T[]): T[] {
+  const actuales = new Set(filas.map((f) => f.id));
+  const despuesDe = new Map<string | null, T[]>();
+  let anterior: string | null = null;
+  for (const f of vistas) {
+    if (actuales.has(f.id)) anterior = f.id;
+    else despuesDe.set(anterior, [...(despuesDe.get(anterior) ?? []), f]);
+  }
+  const salida: T[] = [...(despuesDe.get(null) ?? [])];
+  for (const f of filas) salida.push(f, ...(despuesDe.get(f.id) ?? []));
+  return salida;
 }
