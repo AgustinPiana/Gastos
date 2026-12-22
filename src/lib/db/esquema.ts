@@ -66,6 +66,27 @@ export const ESQUEMA = [
     creada_en     timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS deudas_movimiento ON deudas (movimiento_id)`,
+  // 2026-12: compras en cuotas cargadas a mano (las que no vienen en un resumen importado).
+  // Son un aviso de lo que falta pagar: no suman como gasto. parte_mia es la del titular, como en movimientos.
+  `CREATE TABLE IF NOT EXISTS cuotas_cargadas (
+    id            serial PRIMARY KEY,
+    de            text NOT NULL,
+    nombre        text NOT NULL,
+    monto         numeric(14,2) NOT NULL CHECK (monto > 0),
+    proxima       integer NOT NULL CHECK (proxima >= 1),
+    total         integer NOT NULL CHECK (total >= proxima),
+    periodo       text NOT NULL,
+    destino       text NOT NULL,
+    parte_mia     numeric(5,2) NOT NULL DEFAULT 100,
+    creada_en     timestamptz NOT NULL DEFAULT now()
+  )`,
+  // 2026-12: proyección. Lo que cada uno prefiere poner a mano (null = lo calcula Linguini)
+  `CREATE TABLE IF NOT EXISTS proyeccion_ajustes (
+    de            text PRIMARY KEY,
+    ingreso       numeric(14,2),
+    gasto         numeric(14,2),
+    aguinaldo     boolean NOT NULL DEFAULT false
+  )`,
 ];
 
 /**

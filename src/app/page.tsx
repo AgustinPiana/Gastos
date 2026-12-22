@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
+import { CalendarClock, ChartLine, ChevronLeft, ChevronRight, Lightbulb, Plus, Repeat, Tags, Upload } from "lucide-react";
 import { io } from "next/cache";
 import { diaYFecha } from "@/lib/fechas";
 import Link from "next/link";
@@ -10,9 +10,10 @@ import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { deudasPendientes } from "@/lib/deudas";
 import { sigueIngresos } from "@/lib/ingresos";
-import { hoyAR } from "@/lib/manual";
-import { proximasCuotas, type ProximasCuotas } from "@/lib/cuotas";
-import { contarSinCategoria, cuotasDeTarjetas, movimientosParaAnalisis } from "@/lib/repositorio";
+import { loQueViene } from "@/lib/a-futuro";
+import type { ProximasCuotas } from "@/lib/cuotas";
+import type { Proyeccion } from "@/lib/proyeccion";
+import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -43,12 +44,11 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const rol = await exigirAcceso();
   const titular = rol === "yo";
   const conIngresos = sigueIngresos(rol);
-  const [filas, sinCategoria, pendientes, tarjetas] = await Promise.all([
+  const [filas, sinCategoria, pendientes] = await Promise.all([
     movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [],
-    titular ? cuotasDeTarjetas(rol) : null,
   ]);
   const teDeben = pendientes.reduce((s, x) => s + x.monto, 0);
-  const cuotas = tarjetas && proximasCuotas(tarjetas.filas, tarjetas.ultimos, hoyAR().slice(0, 7));
+  const { cuotas, proyeccion } = await loQueViene(rol, filas);
   // la pareja carga a mano: no hay resúmenes que puedan faltar
   const d = armarDashboard(filas, typeof mes === "string" ? mes : undefined, titular ? FUENTES_ESPERADAS : []);
 
@@ -138,7 +138,9 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </ul>
         </section>
 
-        {cuotas && cuotas.meses.length > 0 && <PanelCuotas cuotas={cuotas} />}
+        {cuotas.meses.length > 0 && <PanelCuotas cuotas={cuotas} />}
+
+        <PanelProyeccion p={proyeccion} />
 
         {/* Evolución */}
         <section className="panel min-w-0 lg:col-span-2">
@@ -257,6 +259,30 @@ function PanelCuotas({ cuotas }: { cuotas: ProximasCuotas }) {
         ))}
       </ul>
       {cuotas.meses.length > 3 && <p className="mt-3 text-sm text-tenue">En total debés {plata(cuotas.total)}, hasta {nombreMes(cuotas.meses.at(-1)!.periodo)}.</p>}
+    </section>
+  );
+}
+
+/** Cuánto quedaría los próximos tres meses. */
+function PanelProyeccion({ p }: { p: Proyeccion }) {
+  return (
+    <section className="panel min-w-0 lg:col-span-3">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold"><ChartLine className="size-4 text-marca" />{p.ingreso ? "Cuánto podrías ahorrar" : "Proyección"}</h2>
+        <Link href="/proyeccion" className="text-xs font-medium text-marca hover:underline">Ver detalle</Link>
+      </div>
+      {p.ingreso ? (
+        <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-3">
+          {p.meses.slice(0, 3).map((m) => (
+            <li key={m.periodo} className="fila-tabla flex items-baseline justify-between gap-3 py-2.5 sm:block sm:border-0 sm:py-0">
+              <span className="inline-block text-sm text-tenue first-letter:uppercase">{nombreMes(m.periodo)}</span>
+              <span className={`cifra text-lg font-semibold sm:mt-1 sm:!block sm:text-2xl ${m.queda < 0 ? "text-acento" : ""}`}>{plata(m.queda)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-tenue">Poné cuánto te entra por mes y Linguini calcula cuánto podrías ahorrar.</p>
+      )}
     </section>
   );
 }

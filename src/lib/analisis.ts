@@ -14,6 +14,8 @@ export interface FilaAnalisis {
   destino: "personal" | "compartido" | null;
   categoria: string | null;
   parteMia: number;
+  /** Si es una cuota de tarjeta, en cuántas se compró. */
+  cuotaTotal?: number | null;
 }
 
 export const FUENTES_ESPERADAS: Fuente[] = ["mercadopago", "santander", "macro"];
@@ -102,7 +104,7 @@ function comparar(actual: number, anteriores: number[]): Comparacion {
   return { actual, promedio: p, variacion: p ? (actual - p) / Math.abs(p) : null };
 }
 
-function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] {
+export function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] {
   const porPeriodo = new Map<string, FilaAnalisis[]>();
   for (const f of filas) porPeriodo.set(f.periodo, [...(porPeriodo.get(f.periodo) ?? []), f]);
   return [...porPeriodo.keys()].sort().map((periodo) => {

@@ -35,6 +35,8 @@ export interface CuotaFutura {
   /** Lo que te toca a vos (menos, si es compartido; cero, si es un gasto que no cuenta). */
   tuParte: number;
   compartido: boolean;
+  /** La paga la otra persona con su tarjeta: `monto` es solo tu parte. */
+  deOtro?: boolean;
 }
 
 export interface MesCuotas {
@@ -54,6 +56,8 @@ export interface CompraEnCuotas {
   faltan: number;
   resta: number;
   ultima: string;
+  compartido: boolean;
+  deOtro?: boolean;
 }
 
 export interface ProximasCuotas {
@@ -79,7 +83,32 @@ const claveCompra = (f: FilaCuota) => `${f.fuente}|${f.referencia ?? f.comercio}
  * @param ultimos último resumen cargado de cada tarjeta (con o sin cuotas)
  * @param hoy mes en curso, AAAA-MM
  */
-export function proximasCuotas(filas: FilaCuota[], ultimos: { fuente: Fuente; periodo: string }[], hoy: string): ProximasCuotas {
+export function proximasCuotas(filas: FilaCuota[], ultimos: UltimoResumen[], hoy: string): ProximasCuotas {
+  return armar(expandir(filas, ultimos, hoy), ultimos);
+}
+
+/**
+ * Lo que ve cada persona: sus cuotas enteras, más su parte de las compartidas que paga el otro.
+ * `delOtro` tiene que traer solo lo compartido, con parteMia contada desde quien mira.
+ */
+export function cuotasDeLosDos(
+  propias: { filas: FilaCuota[]; ultimos: UltimoResumen[] },
+  delOtro: { filas: FilaCuota[]; ultimos: UltimoResumen[] },
+  hoy: string,
+): ProximasCuotas {
+  const mias = expandir(propias.filas, propias.ultimos, hoy);
+  const suyas = expandir(delOtro.filas.filter((f) => f.destino === "compartido" && f.tipo === "gasto" && f.parteMia > 0), delOtro.ultimos, hoy);
+  const parteDe = new Map(delOtro.filas.map((f) => [f.id, f.parteMia / 100]));
+  return armar({
+    cuotas: [...mias.cuotas, ...suyas.cuotas.map((x) => ({ ...x, cuota: { ...x.cuota, monto: x.cuota.tuParte, deOtro: true } }))],
+    compras: [...mias.compras, ...suyas.compras.map((c) => ({ ...c, monto: c.monto * parteDe.get(c.id)!, resta: c.resta * parteDe.get(c.id)!, deOtro: true }))],
+  }, propias.ultimos);
+}
+
+export type UltimoResumen = { fuente: Fuente; periodo: string };
+interface Expandidas { cuotas: { periodo: string; cuota: CuotaFutura }[]; compras: CompraEnCuotas[] }
+
+function expandir(filas: FilaCuota[], ultimos: UltimoResumen[], hoy: string): Expandidas {
   const ultimoDe = new Map(ultimos.map((u) => [u.fuente, u.periodo]));
   const compras = new Map<string, FilaCuota>();
   for (const f of filas) {
@@ -88,7 +117,7 @@ export function proximasCuotas(filas: FilaCuota[], ultimos: { fuente: Fuente; pe
     if (!previa || f.actual > previa.actual) compras.set(k, f);
   }
 
-  const porMes = new Map<string, CuotaFutura[]>();
+  const cuotas: Expandidas["cuotas"] = [];
   const enCuotas: CompraEnCuotas[] = [];
   for (const [, f] of compras) {
     // Si ya hay un resumen posterior de esa tarjeta y la cuota no vino, la compra se canceló o se adelantó.
@@ -103,12 +132,18 @@ export function proximasCuotas(filas: FilaCuota[], ultimos: { fuente: Fuente; pe
         tuParte: f.tipo === "gasto" ? (f.montoArs * f.parteMia) / 100 : 0,
         compartido: f.destino === "compartido",
       };
-      porMes.set(periodo, [...(porMes.get(periodo) ?? []), cuota]);
+      cuotas.push({ periodo, cuota });
       faltan++;
       ultima = periodo;
     }
-    if (faltan) enCuotas.push({ id: f.id, nombre: f.nombre, fuente: f.fuente, monto: f.montoArs, total: f.total, faltan, resta: f.montoArs * faltan, ultima });
+    if (faltan) enCuotas.push({ id: f.id, nombre: f.nombre, fuente: f.fuente, monto: f.montoArs, total: f.total, faltan, resta: f.montoArs * faltan, ultima, compartido: f.destino === "compartido" });
   }
+  return { cuotas, compras: enCuotas };
+}
+
+function armar({ cuotas: todas, compras }: Expandidas, ultimos: UltimoResumen[]): ProximasCuotas {
+  const porMes = new Map<string, CuotaFutura[]>();
+  for (const { periodo, cuota } of todas) porMes.set(periodo, [...(porMes.get(periodo) ?? []), cuota]);
 
   const conCuotas = [...porMes.keys()].sort();
   const meses: MesCuotas[] = [];
@@ -120,7 +155,7 @@ export function proximasCuotas(filas: FilaCuota[], ultimos: { fuente: Fuente; pe
   }
   return {
     meses,
-    compras: enCuotas.sort((a, b) => a.ultima.localeCompare(b.ultima) || b.resta - a.resta),
+    compras: [...compras].sort((a, b) => a.ultima.localeCompare(b.ultima) || b.resta - a.resta),
     total: meses.reduce((s, m) => s + m.total, 0),
     tuParte: meses.reduce((s, m) => s + m.tuParte, 0),
     resumenes: [...ultimos].sort((a, b) => a.fuente.localeCompare(b.fuente)),

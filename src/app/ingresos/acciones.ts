@@ -10,7 +10,7 @@ import { guardarMovimientos } from "@/lib/repositorio";
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/personales", "/ingresos", "/movimientos"]) revalidatePath(r);
+  for (const r of ["/", "/personales", "/ingresos", "/movimientos", "/cuotas", "/proyeccion"]) revalidatePath(r);
 };
 
 async function quienSigue() {

@@ -11,7 +11,7 @@ import { actualizarMovimiento, guardarMovimientos, puedeEditar, quitarManualDe }
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/personales", "/compartido", "/movimientos", "/ingresos"]) revalidatePath(r);
+  for (const r of ["/", "/personales", "/compartido", "/movimientos", "/ingresos", "/cuotas", "/proyeccion"]) revalidatePath(r);
 };
 
 const fechaValida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f));

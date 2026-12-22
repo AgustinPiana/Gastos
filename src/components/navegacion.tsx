@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { salir } from "@/app/entrar/acciones";
 import { sigueIngresos } from "@/lib/ingresos";
-import { DE_INGRESOS, DE_TARJETAS, DEL_TITULAR, PRINCIPALES } from "./enlaces";
+import { A_FUTURO, DE_INGRESOS, DEL_TITULAR, PRINCIPALES } from "./enlaces";
 import { MarcaLinguini } from "./logo";
 
 type Rol = "yo" | "pareja";
@@ -42,7 +42,7 @@ export function NavLateral({ rol, nombre, puedeCambiar }: { rol: Rol; nombre: st
       <nav className="flex flex-col gap-1">{PRINCIPALES.map(item)}</nav>
       <nav className="flex flex-col gap-1">
         <p className="px-3 pb-1 text-[11px] font-medium tracking-wide text-tenue/70 uppercase">Tus cuentas</p>
-        {[...(sigueIngresos(rol) ? DE_INGRESOS : []), ...(rol === "yo" ? DE_TARJETAS : []), ...DEL_TITULAR].map(item)}
+        {[...(sigueIngresos(rol) ? DE_INGRESOS : []), ...A_FUTURO, ...DEL_TITULAR].map(item)}
       </nav>
       <form action={salir} className="mt-auto flex items-center justify-between gap-2 rounded-xl bg-superficie-2 px-3 py-2.5">
         <span className="min-w-0 truncate text-sm">
@@ -68,7 +68,7 @@ export function NavInferior() {
       {texto}
     </Link>
   );
-  const enMas = ruta === "/mas" || [...DE_INGRESOS, ...DE_TARJETAS, ...DEL_TITULAR].some((l) => ruta.startsWith(l.href));
+  const enMas = ruta === "/mas" || [...DE_INGRESOS, ...A_FUTURO, ...DEL_TITULAR].some((l) => ruta.startsWith(l.href));
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 items-end bg-superficie/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
       {tab("/", "Resumen", LayoutGrid)}

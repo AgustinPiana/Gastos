@@ -1,9 +1,10 @@
 import type { Rol } from "./acceso";
 import { db } from "./db";
-import type { FilaCuota } from "./cuotas";
+import { sumarMeses, type FilaCuota, type UltimoResumen } from "./cuotas";
 import { SQL_LE_DEBEN } from "./deudas";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
+import type { Ajustes } from "./proyeccion";
 import type { FilaSaldo } from "./saldo";
 import type { Fuente, Movimiento, TipoMovimiento } from "./tipos";
 
@@ -126,7 +127,8 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
     SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion,
       coalesce(lower(nota), comercio) AS comercio,
       (coalesce(monto_ars, 0) - ${SQL_LE_DEBEN})::float8 AS "montoArs", destino, categoria,
-      (CASE WHEN $1 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia"
+      (CASE WHEN $1 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia",
+      cuota_total AS "cuotaTotal"
     FROM movimientos
     WHERE periodo >= to_char(now() - interval '13 months', 'YYYY-MM')
       AND (de = $1 OR destino = 'compartido')
@@ -135,22 +137,89 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
     ORDER BY fecha`, [rol]);
 }
 
-/** Cuotas de tarjeta (las tarjetas son de quien las importa) y el último resumen cargado de cada una. */
-export async function cuotasDeTarjetas(rol: Rol): Promise<{ filas: FilaCuota[]; ultimos: { fuente: Fuente; periodo: string }[] }> {
+type DatosCuotas = { filas: FilaCuota[]; ultimos: UltimoResumen[] };
+
+/** parte_mia contada desde quien mira (en la base es la del titular). */
+const PARTE_DE_QUIEN_MIRA = `(CASE WHEN $2 = 'pareja' AND destino = 'compartido' THEN 100 - parte_mia ELSE parte_mia END)::float8 AS "parteMia"`;
+
+/**
+ * Cuotas que ve esta persona: las suyas (de sus resúmenes y las que cargó a mano) y, aparte,
+ * las compartidas que paga el otro. Lo personal del otro no sale nunca de la base.
+ */
+export async function cuotasPara(rol: Rol): Promise<{ propias: DatosCuotas; delOtro: DatosCuotas }> {
+  const [propias, delOtro] = await Promise.all([cuotasDe(rol, rol), cuotasDe(rol === "yo" ? "pareja" : "yo", rol)]);
+  return { propias, delOtro };
+}
+
+async function cuotasDe(duenio: Rol, mira: Rol): Promise<DatosCuotas> {
   const b = await db();
-  const [filas, ultimos] = await Promise.all([
+  const deQuien = duenio === mira ? "de = $1 AND $2 = $2" : "de = $1 AND destino = 'compartido'";
+  const [filas, ultimos, cargadas] = await Promise.all([
     b.query<FilaCuota>(`
       SELECT id, fuente, periodo, to_char(fecha, 'YYYY-MM-DD') AS fecha, coalesce(nullif(nota, ''), descripcion) AS nombre,
         comercio, referencia, monto_ars::float8 AS "montoArs", cuota_actual AS actual, cuota_total AS total,
-        tipo, destino, parte_mia::float8 AS "parteMia"
+        tipo, destino, ${PARTE_DE_QUIEN_MIRA}
       FROM movimientos
-      WHERE cuota_total > 1 AND fuente IN ('santander', 'macro') AND de = $1
-        AND tipo IN ('gasto', 'excluido') AND monto_ars > 0`, [rol]),
-    b.query<{ fuente: Fuente; periodo: string }>(`
+      WHERE cuota_total > 1 AND fuente IN ('santander', 'macro') AND ${deQuien}
+        AND tipo IN ('gasto', 'excluido') AND monto_ars > 0`, [duenio, mira]),
+    b.query<UltimoResumen>(`
       SELECT fuente, max(periodo) AS periodo FROM movimientos
-      WHERE fuente IN ('santander', 'macro') AND de = $1 GROUP BY fuente`, [rol]),
+      WHERE fuente IN ('santander', 'macro') AND de = $1 GROUP BY fuente`, [duenio]),
+    b.query<{ id: number; nombre: string; monto: number; proxima: number; total: number; periodo: string; destino: Destino; parteMia: number }>(`
+      SELECT id, nombre, monto::float8 AS monto, proxima, total, periodo, destino, ${PARTE_DE_QUIEN_MIRA}
+      FROM cuotas_cargadas WHERE ${deQuien}`, [duenio, mira]),
   ]);
-  return { filas, ultimos };
+  return {
+    // una cargada a mano es como un resumen del mes anterior a la próxima que hay que pagar
+    filas: [...filas, ...cargadas.map((c): FilaCuota => ({
+      id: `cargada:${c.id}`, fuente: "manual", periodo: sumarMeses(c.periodo, -1), fecha: `${c.periodo}-01`, nombre: c.nombre,
+      comercio: c.nombre, referencia: String(c.id), montoArs: c.monto, actual: c.proxima - 1, total: c.total,
+      tipo: "gasto", destino: c.destino, parteMia: c.parteMia,
+    }))],
+    ultimos,
+  };
+}
+
+export interface CuotaCargada {
+  nombre: string;
+  /** Lo que se paga cada mes. */
+  monto: number;
+  /** Número de la próxima cuota a pagar, y en qué mes. */
+  proxima: number;
+  periodo: string;
+  total: number;
+  compartida: boolean;
+}
+
+export async function guardarCuotaCargada(rol: Rol, c: CuotaCargada): Promise<void> {
+  const b = await db();
+  await b.query(
+    `INSERT INTO cuotas_cargadas (de, nombre, monto, proxima, total, periodo, destino, parte_mia) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [rol, c.nombre, c.monto, c.proxima, c.total, c.periodo, c.compartida ? "compartido" : "personal", c.compartida ? 50 : 100],
+  );
+}
+
+/** Solo la borra quien la cargó. */
+export async function quitarCuotaCargada(rol: Rol, id: number): Promise<boolean> {
+  const b = await db();
+  return (await b.query(`DELETE FROM cuotas_cargadas WHERE id = $1 AND de = $2 RETURNING id`, [id, rol])).length > 0;
+}
+
+// ─── Proyección: lo que cada uno corrige a mano ─────────────────────────────
+
+export async function ajustesDeProyeccion(rol: Rol): Promise<Ajustes> {
+  const b = await db();
+  const [a] = await b.query<Ajustes>(
+    `SELECT ingreso::float8 AS ingreso, gasto::float8 AS gasto, aguinaldo FROM proyeccion_ajustes WHERE de = $1`, [rol]);
+  return a ?? { ingreso: null, gasto: null, aguinaldo: false };
+}
+
+export async function guardarAjustesDeProyeccion(rol: Rol, a: Ajustes): Promise<void> {
+  const b = await db();
+  await b.query(
+    `INSERT INTO proyeccion_ajustes (de, ingreso, gasto, aguinaldo) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (de) DO UPDATE SET ingreso = EXCLUDED.ingreso, gasto = EXCLUDED.gasto, aguinaldo = EXCLUDED.aguinaldo`,
+    [rol, a.ingreso, a.gasto, a.aguinaldo]);
 }
 
 // ─── Saldo con tu pareja ────────────────────────────────────────────────────
