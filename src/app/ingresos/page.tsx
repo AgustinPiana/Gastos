@@ -90,7 +90,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/ingresos">, "searchP
               <FilaIngreso
                 key={`${i.id}|${i.categoria}`} id={i.id} fecha={fechaCorta(i.fecha)} nombre={i.nota || i.descripcion}
                 medio={NOMBRES_FUENTE[i.fuente as Fuente] ?? i.fuente} categoria={i.categoria} monto={i.monto}
-                saldaA={i.saldaA} borrable={i.fuente === "manual"}
+                saldaA={i.saldaA}
               />
             ))}
             {cobradas.filter((d) => !d.cobroId).map((d) => (

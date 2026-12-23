@@ -3,7 +3,7 @@
 import { Check, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { CATEGORIAS_INGRESO, DEVOLUCION } from "@/lib/ingresos";
-import { quitarCargado } from "../cargar/acciones";
+import { borrar } from "../cargar/acciones";
 import { categoriaDeIngreso, meCobro } from "./acciones";
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
@@ -37,8 +37,8 @@ export function FilaDeuda({ id, quien, monto, gasto, fecha, sugerencia }: {
   );
 }
 
-export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA, borrable }: {
-  id: string; fecha: string; nombre: string; medio: string; categoria: string | null; monto: number; saldaA: string[]; borrable: boolean;
+export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA }: {
+  id: string; fecha: string; nombre: string; medio: string; categoria: string | null; monto: number; saldaA: string[];
 }) {
   const [cat, setCat] = useState(categoria ?? "");
   const [pendiente, empezar] = useTransition();
@@ -67,10 +67,10 @@ export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA
         )}
       </span>
       <span className={`cifra font-medium ${devolucion ? "text-tenue" : "text-compartido"}`}>+{plata(monto)}</span>
-      {borrable ? (
+      {!devolucion ? (
         <button
           aria-label="Borrar" title="Borrar"
-          onClick={() => { if (confirm(`¿Borrar «${nombre}»?`)) { setQuitada(true); empezar(() => quitarCargado(id)); } }}
+          onClick={() => { if (confirm(`¿Borrar «${nombre}»? Lo podés recuperar desde Movimientos.`)) { setQuitada(true); empezar(() => borrar(id)); } }}
           className="grid size-8 shrink-0 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
         >
           <Trash2 className="size-4" />

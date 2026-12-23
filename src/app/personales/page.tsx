@@ -153,7 +153,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
                       !f.nota && esIntermediario(f.descripcion) && f.referencia ? `op. ${f.referencia}` : null,
                     ].filter(Boolean).join(" · "),
                     categoria: f.categoria ?? SIN_CATEGORIA, compartido: f.destino === "compartido",
-                    monto: f.monto, total: f.total, editable: f.editable, borrable: f.fuente === "manual", sacado: sacados,
+                    monto: f.monto, total: f.total, editable: f.editable, sacado: sacados,
                     deudas: puedeDeber(f)
                       ? deudas.filter((x) => x.movimientoId === f.id).map((x) => ({ id: x.id, quien: x.quien, monto: x.monto, cobrada: Boolean(x.cobradaEl) }))
                       : undefined,

@@ -87,6 +87,15 @@ export const ESQUEMA = [
     gasto         numeric(14,2),
     aguinaldo     boolean NOT NULL DEFAULT false
   )`,
+  // 2026-12: papelera. Guarda el movimiento entero (y lo que te debían de él) para poder recuperarlo,
+  // y su id para que no vuelva a entrar al subir otra vez el mismo resumen.
+  `CREATE TABLE IF NOT EXISTS borrados (
+    id            text PRIMARY KEY,
+    datos         jsonb NOT NULL,
+    deudas        jsonb NOT NULL DEFAULT '[]',
+    borrado_por   text NOT NULL,
+    borrado_en    timestamptz NOT NULL DEFAULT now()
+  )`,
 ];
 
 /**

@@ -72,8 +72,11 @@ const valores = (m: MovimientoConfirmado) => [
  * Inserta los movimientos confirmados. Los que ya estaban (mismo id) se saltean:
  * subir el mismo archivo dos veces no duplica nada.
  */
-export async function guardarMovimientos(movs: MovimientoConfirmado[]): Promise<{ nuevos: number; repetidos: number }> {
+export async function guardarMovimientos(todos: MovimientoConfirmado[]): Promise<{ nuevos: number; repetidos: number }> {
   const b = await db();
+  // lo que borraron no vuelve a entrar con el resumen: se recupera desde la papelera
+  const fuera = await idsBorrados(todos.map((m) => m.id));
+  const movs = todos.filter((m) => !fuera.has(m.id));
   let nuevos = 0;
   // de a tandas, para no pasar el límite de parámetros de Postgres
   for (let i = 0; i < movs.length; i += 200) {
@@ -91,7 +94,7 @@ export async function guardarMovimientos(movs: MovimientoConfirmado[]): Promise<
     );
     nuevos += insertados.length;
   }
-  return { nuevos, repetidos: movs.length - nuevos };
+  return { nuevos, repetidos: todos.length - nuevos };
 }
 
 export interface TotalMes {
@@ -486,15 +489,73 @@ export async function historialCompartido(periodo: string): Promise<FilaSaldo[]>
     ORDER BY fecha DESC, id DESC`, [periodo]);
 }
 
-/** Lo cargado a mano lo puede borrar cualquiera de los dos si es compartido, o su dueño si es personal. */
-export async function quitarManualDe(rol: Rol, id: string): Promise<boolean> {
+/**
+ * Borra un movimiento, cargado a mano o importado, y lo deja en la papelera. Lo compartido lo puede
+ * borrar cualquiera de los dos; lo personal, solo su dueño. Todo en una sentencia: o pasa entero o nada.
+ */
+export async function borrarMovimiento(rol: Rol, id: string): Promise<boolean> {
   const b = await db();
   const filas = await b.query(
-    `DELETE FROM movimientos WHERE id = $1 AND fuente = 'manual'
-       AND (destino = 'compartido' OR tipo = 'pago_pareja' OR de = $2) RETURNING id`,
+    `WITH quitado AS (
+       DELETE FROM movimientos WHERE id = $1 AND (destino = 'compartido' OR tipo = 'pago_pareja' OR de = $2) RETURNING *
+     )
+     INSERT INTO borrados (id, datos, deudas, borrado_por)
+     SELECT q.id, to_jsonb(q), coalesce((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.id) FROM deudas d WHERE d.movimiento_id = q.id), '[]'), $2
+     FROM quitado q
+     ON CONFLICT (id) DO UPDATE SET datos = EXCLUDED.datos, deudas = EXCLUDED.deudas, borrado_por = EXCLUDED.borrado_por, borrado_en = now()
+     RETURNING id`,
     [id, rol],
   );
   return filas.length > 0;
+}
+
+/** Quién ve algo de la papelera: igual que cuando estaba guardado. */
+const BORRADO_VISIBLE = `(datos->>'destino' = 'compartido' OR datos->>'tipo' = 'pago_pareja' OR datos->>'de' = $1)`;
+
+export interface Borrado {
+  id: string;
+  fecha: string;
+  nombre: string;
+  montoArs: number;
+  compartido: boolean;
+  borradoPor: Rol;
+  borradoEl: string;
+}
+
+/** Lo último que se borró, de lo más nuevo a lo más viejo. */
+export async function listarBorrados(rol: Rol): Promise<Borrado[]> {
+  const b = await db();
+  return b.query(`
+    SELECT id, datos->>'fecha' AS fecha, coalesce(nullif(datos->>'nota', ''), datos->>'descripcion') AS nombre,
+      coalesce((datos->>'monto_ars')::float8, 0) AS "montoArs", coalesce(datos->>'destino' = 'compartido', false) AS compartido,
+      borrado_por AS "borradoPor", to_char(borrado_en - interval '3 hours', 'YYYY-MM-DD') AS "borradoEl"
+    FROM borrados WHERE ${BORRADO_VISIBLE} ORDER BY borrado_en DESC LIMIT 50`, [rol]);
+}
+
+/** Lo devuelve como estaba, con lo que te debían. */
+export async function recuperarBorrado(rol: Rol, id: string): Promise<boolean> {
+  const b = await db();
+  const filas = await b.query(
+    `WITH r AS (DELETE FROM borrados WHERE id = $2 AND ${BORRADO_VISIBLE} RETURNING datos, deudas),
+     m AS (
+       INSERT INTO movimientos SELECT (jsonb_populate_record(NULL::movimientos, r.datos)).* FROM r
+       ON CONFLICT (id) DO NOTHING RETURNING id
+     ),
+     d AS (
+       INSERT INTO deudas (movimiento_id, de, quien, monto, cobrada_el, cobro_id)
+       SELECT m.id, x.de, x.quien, x.monto, x.cobrada_el, (SELECT c.id FROM movimientos c WHERE c.id = x.cobro_id)
+       FROM m, r, jsonb_populate_recordset(NULL::deudas, r.deudas) x
+     )
+     SELECT id FROM m`,
+    [rol, id],
+  );
+  return filas.length > 0;
+}
+
+export async function idsBorrados(ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const b = await db();
+  return new Set((await b.query<{ id: string }>(`SELECT id FROM borrados WHERE id = ANY($1::text[])`, [ids])).map((f) => f.id));
 }
 
 /** ¿Puede esta persona tocar este movimiento? Lo suyo y lo compartido, nunca lo personal del otro. */

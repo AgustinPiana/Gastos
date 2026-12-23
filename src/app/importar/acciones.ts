@@ -9,7 +9,7 @@ import { opcionesDeLectura } from "@/lib/config";
 import { alLadoDelTitular, esDeResumenDe, idSegun } from "@/lib/importacion";
 import { procesarArchivos } from "@/lib/parsers";
 import { clasificar, type Clasificacion } from "@/lib/reglas";
-import { guardarMovimientos, guardarReglas, idsExistentes, obtenerReglas, quitarPagosManualesRepetidos, transferenciasDelOtroResumen, yaCargadosAMano, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
+import { guardarMovimientos, guardarReglas, idsBorrados, idsExistentes, obtenerReglas, quitarPagosManualesRepetidos, transferenciasDelOtroResumen, yaCargadosAMano, type MovimientoConfirmado, type ReglaNueva } from "@/lib/repositorio";
 import { TIPOS_QUE_SON_GASTO, type Fuente, type Movimiento } from "@/lib/tipos";
 
 export interface ArchivoLeido {
@@ -29,6 +29,8 @@ export interface FilaPropuesta {
   cargadoAMano?: boolean;
   /** Transferencia entre ustedes que ya entró con el Mercado Pago del otro. */
   delOtroResumen?: boolean;
+  /** Lo borraron de la app: no vuelve a entrar (se recupera desde Movimientos). */
+  borrado?: boolean;
 }
 
 export interface Lectura {
@@ -54,11 +56,12 @@ export async function leerArchivos(form: FormData): Promise<Lectura> {
 
   const entreUstedes = movimientos.filter((m) => m.tipo === "pago_pareja")
     .map((m) => alLadoDelTitular(rol, { ...m, destino: null, categoria: null, pagadoPor: "yo", parteMia: 100 }));
-  const [reglas, existentes, aMano, delOtro] = await Promise.all([
+  const [reglas, existentes, aMano, delOtro, borrados] = await Promise.all([
     obtenerReglas(),
     idsExistentes(movimientos.map((m) => m.id)),
     yaCargadosAMano(rol, movimientos.filter((m) => m.tipo === "gasto")),
     transferenciasDelOtroResumen(rol, entreUstedes),
+    idsBorrados(movimientos.map((m) => m.id)),
   ]);
 
   return {
@@ -70,7 +73,8 @@ export async function leerArchivos(form: FormData): Promise<Lectura> {
       .map((mov) => ({
         mov,
         propuesta: TIPOS_QUE_SON_GASTO.includes(mov.tipo) ? clasificar(mov, reglas) : null,
-        yaCargado: existentes.has(mov.id) || aMano.has(mov.id) || delOtro.has(mov.id),
+        yaCargado: existentes.has(mov.id) || aMano.has(mov.id) || delOtro.has(mov.id) || borrados.has(mov.id),
+        borrado: borrados.has(mov.id),
         cargadoAMano: !existentes.has(mov.id) && aMano.has(mov.id),
         delOtroResumen: !existentes.has(mov.id) && delOtro.has(mov.id),
       })),

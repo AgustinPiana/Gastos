@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { NombreEditable } from "@/components/nombre-editable";
 import { categoriasPara, GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
-import { cambiarCategoria, contarGasto, quitarCargado } from "../cargar/acciones";
+import { borrar, cambiarCategoria, contarGasto } from "../cargar/acciones";
 import { EditorDeudas, ResumenDeudas, type DeudaFila } from "./me-deben";
 
 export interface FilaPersonal {
@@ -21,7 +21,6 @@ export interface FilaPersonal {
   monto: number;
   total: number;
   editable: boolean;
-  borrable: boolean;
   /** está en la lista de lo que no cuenta */
   sacado?: boolean;
   /** quiénes te deben de este gasto; undefined = esta persona no sigue deudas o no se puede */
@@ -75,7 +74,7 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
       <td className="hidden py-2.5 pr-3 md:table-cell">{selector}</td>
       <td className="hidden py-2.5 pr-3 md:table-cell"><span className={`chip ${COLOR_GRUPO[grupo]}`}>{GRUPOS[grupo]}</span></td>
       <td className={`cifra py-2.5 text-right font-medium ${f.sacado ? "text-tenue line-through" : ""}`}>{plata(f.monto)}</td>
-      <td className="w-[4.5rem] py-2 text-right whitespace-nowrap">
+      <td className="w-[4.5rem] py-2 text-right sm:w-[6.5rem] sm:whitespace-nowrap">
         {f.deudas && !f.sacado && (
           <button
             aria-label="Me deben" title="Me deben: pagaste por otros" aria-expanded={deudasAbiertas}
@@ -94,10 +93,10 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
             {f.sacado ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
           </button>
         )}
-        {f.borrable && (
+        {f.editable && (
           <button
             aria-label="Borrar" title="Borrar"
-            onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?`)) { setQuitada(true); empezar(() => quitarCargado(f.id)); } }}
+            onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?${f.compartido ? " Es compartido: se borra para los dos." : ""} Lo podés recuperar desde Movimientos.`)) { setQuitada(true); empezar(() => borrar(f.id)); } }}
             className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
           >
             <Trash2 className="size-4" />

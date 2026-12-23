@@ -6,7 +6,7 @@ import { esCategoria } from "@/lib/categorias";
 import { guardarDeudas } from "@/lib/deudas";
 import { parteIgual, sigueIngresos } from "@/lib/ingresos";
 import { gastoManual, leerMonto, MOTIVOS, plataManual, type Motivo, type Reparto } from "@/lib/manual";
-import { actualizarMovimiento, guardarMovimientos, puedeEditar, quitarManualDe } from "@/lib/repositorio";
+import { actualizarMovimiento, borrarMovimiento, guardarMovimientos, puedeEditar, recuperarBorrado } from "@/lib/repositorio";
 
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
@@ -65,10 +65,16 @@ export async function cargarPlata(_: Resultado, form: FormData): Promise<Resulta
   return { ok: true, mensaje: `Listo: ${MOTIVOS[motivo].toLowerCase()} anotado.` };
 }
 
-/** Borrar algo cargado a mano (lo importado se corrige, no se borra). */
-export async function quitarCargado(id: string): Promise<void> {
+/** Borra un movimiento (a mano o importado). Queda en la papelera, en Movimientos. */
+export async function borrar(id: string): Promise<void> {
   const rol = await exigirAcceso();
-  await quitarManualDe(rol, id);
+  await borrarMovimiento(rol, id);
+  revalidar();
+}
+
+export async function recuperar(id: string): Promise<void> {
+  const rol = await exigirAcceso();
+  await recuperarBorrado(rol, id);
   revalidar();
 }
 

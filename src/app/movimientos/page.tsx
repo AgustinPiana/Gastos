@@ -6,8 +6,9 @@ import { Suspense } from "react";
 import { Encabezado, plata } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
 import { apodoDelOtro } from "@/lib/config";
-import { listarMovimientos, periodosCargados } from "@/lib/repositorio";
+import { listarBorrados, listarMovimientos, periodosCargados } from "@/lib/repositorio";
 import { sinCategoria } from "@/lib/categorias";
+import { Borrados } from "./borrados";
 import { FilaMovimiento } from "./fila";
 
 export const metadata = { title: "Movimientos · Linguini" };
@@ -41,7 +42,9 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
   const sin = texto(sp.sin) === "1";
   // por defecto, el último mes; con búsqueda o "sin categoría", todos
   const mes = texto(sp.mes) ?? (q || sin ? "todos" : periodos[0]);
-  const filas = await listarMovimientos({ periodo: mes === "todos" ? undefined : mes, texto: q, destino, soloSinCategoria: sin }, rol);
+  const [filas, borrados] = await Promise.all([
+    listarMovimientos({ periodo: mes === "todos" ? undefined : mes, texto: q, destino, soloSinCategoria: sin }, rol), listarBorrados(rol),
+  ]);
   const gastos = filas.filter((f) => f.tipo === "gasto" || f.tipo === "reintegro" || f.tipo === "impuesto");
   const total = gastos.reduce((s, f) => s + f.montoArs, 0);
   const apodo = apodoDelOtro(rol);
@@ -119,6 +122,8 @@ async function Lista({ searchParams }: Pick<PageProps<"/movimientos">, "searchPa
           </table>
         )}
       </section>
+
+      {borrados.length > 0 && <Borrados lista={borrados.map((x) => ({ ...x, quien: x.borradoPor === rol ? null : apodo }))} />}
     </div>
   );
 }

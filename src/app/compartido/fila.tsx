@@ -5,7 +5,7 @@ import { diaYFecha } from "@/lib/fechas";
 import { useState, useTransition } from "react";
 import { NombreEditable } from "@/components/nombre-editable";
 import { categoriasPara, SIN_CATEGORIA } from "@/lib/categorias";
-import { cambiarCategoria, quitarCargado } from "../cargar/acciones";
+import { borrar, cambiarCategoria } from "../cargar/acciones";
 
 export interface FilaVista {
   id: string;
@@ -19,7 +19,6 @@ export interface FilaVista {
   total: number;
   esPlata: boolean;
   editable: boolean;
-  borrable: boolean;
 }
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
@@ -57,10 +56,10 @@ export function FilaCompartida({ f }: { f: FilaVista }) {
         <span className={`cifra block font-medium ${suma ? "text-compartido" : "text-acento"}`}>{suma ? "+" : "−"}{plata(Math.abs(f.efecto))}</span>
         {!f.esPlata && <span className="cifra block text-xs text-tenue">de {plata(f.total)}</span>}
       </span>
-      {f.borrable && (
+      {f.editable && (
         <button
           aria-label="Borrar" title="Borrar"
-          onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»?`)) { setQuitada(true); empezar(() => quitarCargado(f.id)); } }}
+          onClick={() => { if (confirm(`¿Borrar «${f.descripcion}»? Se borra para los dos y cambia la cuenta. Lo podés recuperar desde Movimientos.`)) { setQuitada(true); empezar(() => borrar(f.id)); } }}
           className="grid size-8 shrink-0 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
         >
           <Trash2 className="size-4" />

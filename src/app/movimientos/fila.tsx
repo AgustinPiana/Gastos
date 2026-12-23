@@ -9,7 +9,8 @@ import { nombreVisible } from "@/lib/analisis";
 import { categoriasPara, SIN_CATEGORIA, sinCategoria } from "@/lib/categorias";
 import type { CambioMovimiento, MovimientoListado } from "@/lib/repositorio";
 import { NOMBRES_FUENTE, type TipoMovimiento } from "@/lib/tipos";
-import { corregirMovimiento, quitarManual, recordarCategoria } from "./acciones";
+import { borrar } from "../cargar/acciones";
+import { corregirMovimiento, recordarCategoria } from "./acciones";
 
 const plata = (n: number, moneda = "ARS") =>
   new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, maximumFractionDigits: moneda === "ARS" ? 0 : 2 }).format(n);
@@ -149,19 +150,18 @@ export function FilaMovimiento({ m, apodo, rol }: { m: MovimientoListado; apodo:
             {noCuenta ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
           </button>
         )}
-        {m.fuente === "manual" && (
-          <button
-            aria-label="Quitar este movimiento"
-            onClick={() => {
-              if (!confirm("¿Quitar este movimiento cargado a mano?")) return;
-              setQuitado(true);
-              empezar(() => quitarManual(m.id));
-            }}
-            className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        )}
+        <button
+          aria-label="Borrar" title="Borrar"
+          onClick={() => {
+            const nombre = d.nota || nombreVisible(m.comercio) || m.descripcion;
+            if (!confirm(`¿Borrar «${nombre}»?${compartido ? " Es compartido: se borra para los dos." : ""} Lo podés recuperar desde Borrados, al final de esta página.`)) return;
+            setQuitado(true);
+            empezar(() => borrar(m.id));
+          }}
+          className="inline-grid size-8 place-items-center rounded-full text-tenue hover:bg-acento/15 hover:text-acento"
+        >
+          <Trash2 className="size-4" />
+        </button>
       </td>
     </tr>
   );

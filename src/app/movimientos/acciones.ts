@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
 import {
-  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, obtenerReglas, puedeEditar, quitarManualDe, type CambioMovimiento,
+  actualizarMovimiento, aplicarReglaAGuardados, comercioYDestino, guardarReglas, obtenerReglas, puedeEditar, type CambioMovimiento,
 } from "@/lib/repositorio";
 import { noSeAprende, reglaQueAplica } from "@/lib/reglas";
 
@@ -50,10 +50,4 @@ export async function recordarCategoria(id: string, categoria: string): Promise<
   const otros = Math.max(0, (await aplicarReglaAGuardados(regla)) - 1);
   revalidar();
   return { ok: true, otros };
-}
-
-export async function quitarManual(id: string): Promise<void> {
-  const rol = await exigirAcceso();
-  await quitarManualDe(rol, id);
-  revalidar();
 }

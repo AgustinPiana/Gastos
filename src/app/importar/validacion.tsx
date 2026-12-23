@@ -363,7 +363,7 @@ function Fila({ fila, decision: d, rol, apodo, cambiar, setRecordar }: {
           </td>
         </>
       ) : (
-        <td colSpan={3} className="px-2 py-3 text-xs">{fila.cargadoAMano ? "Ya lo cargaron a mano en la app" : fila.delOtroResumen ? `Ya entró con el Mercado Pago de ${apodo}` : fila.yaCargado ? "Ya estaba cargado" : ""}</td>
+        <td colSpan={3} className="px-2 py-3 text-xs">{fila.borrado ? "Está borrado: se recupera desde Movimientos" : fila.cargadoAMano ? "Ya lo cargaron a mano en la app" : fila.delOtroResumen ? `Ya entró con el Mercado Pago de ${apodo}` : fila.yaCargado ? "Ya estaba cargado" : ""}</td>
       )}
     </tr>
   );

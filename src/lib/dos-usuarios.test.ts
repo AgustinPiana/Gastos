@@ -73,8 +73,8 @@ describe("cada uno ve lo suyo (PGlite en memoria)", () => {
     ]);
     expect(await repo.puedeEditar("pareja", "mp:1")).toBe(false);
     expect(await repo.puedeEditar("yo", "mp:1")).toBe(true);
-    expect(await repo.quitarManualDe("pareja", "manual:mio")).toBe(false);
-    expect(await repo.quitarManualDe("yo", "manual:mio")).toBe(true);
+    expect(await repo.borrarMovimiento("pareja", "manual:mio")).toBe(false);
+    expect(await repo.borrarMovimiento("yo", "manual:mio")).toBe(true);
   });
 
   it("lo cargado a mano no se duplica al importar el resumen", async () => {
