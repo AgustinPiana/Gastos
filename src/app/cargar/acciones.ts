@@ -6,7 +6,7 @@ import { esCategoria } from "@/lib/categorias";
 import { guardarDeudas } from "@/lib/deudas";
 import { parteIgual, sigueIngresos } from "@/lib/ingresos";
 import { gastoManual, leerMonto, MOTIVOS, plataManual, type Motivo, type Reparto } from "@/lib/manual";
-import { actualizarMovimiento, borrarMovimiento, guardarMovimientos, puedeEditar, recuperarBorrado } from "@/lib/repositorio";
+import { actualizarMovimiento, borrarMovimiento, cambiarFechaManual, guardarMovimientos, puedeEditar, recuperarBorrado } from "@/lib/repositorio";
 
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
@@ -92,6 +92,14 @@ export async function renombrar(id: string, nota: string): Promise<void> {
   const rol = await exigirAcceso();
   if (!(await puedeEditar(rol, id))) throw new Error("Sin acceso");
   await actualizarMovimiento(id, { nota: nota.slice(0, 60) });
+  revalidar();
+}
+
+/** Corregir la fecha de algo cargado a mano. Si cambia de mes, pasa a contar en el mes nuevo. */
+export async function cambiarFecha(id: string, fecha: string): Promise<void> {
+  const rol = await exigirAcceso();
+  if (!fechaValida(fecha)) throw new Error("Fecha inválida");
+  if (!(await cambiarFechaManual(rol, id, fecha))) throw new Error("Sin acceso");
   revalidar();
 }
 

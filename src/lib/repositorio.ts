@@ -362,6 +362,20 @@ export async function actualizarMovimiento(id: string, c: CambioMovimiento): Pro
   await b.query(`UPDATE movimientos SET ${sets.join(", ")} WHERE id = $1`, params);
 }
 
+/**
+ * Cambia la fecha (y el mes al que se imputa) de algo cargado a mano; la de un resumen no se toca.
+ * Lo compartido y la plata entre ustedes la corrige cualquiera de los dos; lo personal, solo su dueño.
+ */
+export async function cambiarFechaManual(rol: Rol, id: string, fecha: string): Promise<boolean> {
+  const b = await db();
+  const filas = await b.query(
+    `UPDATE movimientos SET fecha = $3::date, periodo = left($3::text, 7)
+     WHERE id = $1 AND fuente = 'manual' AND (destino = 'compartido' OR tipo = 'pago_pareja' OR de = $2) RETURNING id`,
+    [id, rol, fecha],
+  );
+  return filas.length > 0;
+}
+
 /** Solo se quita lo cargado a mano: lo importado volvería a aparecer al subir el archivo. */
 export async function quitarMovimientoManual(id: string): Promise<boolean> {
   const b = await db();

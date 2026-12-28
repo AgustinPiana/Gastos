@@ -1,9 +1,10 @@
 "use client";
 
 import { Eye, EyeOff, HandCoins, Trash2 } from "lucide-react";
-import { diaSemana } from "@/lib/fechas";
+import { diaSemana, diaYFecha } from "@/lib/fechas";
 import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
+import { FechaEditable } from "@/components/fecha-editable";
 import { NombreEditable } from "@/components/nombre-editable";
 import { categoriasPara, GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
 import { borrar, cambiarCategoria, contarGasto } from "../cargar/acciones";
@@ -21,6 +22,8 @@ export interface FilaPersonal {
   monto: number;
   total: number;
   editable: boolean;
+  /** cargado a mano: también se le puede cambiar la fecha */
+  manual: boolean;
   /** está en la lista de lo que no cuenta */
   sacado?: boolean;
   /** quiénes te deben de este gasto; undefined = esta persona no sigue deudas o no se puede */
@@ -59,11 +62,13 @@ export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
   return (
     <>
     <tr className={`${deudasAbiertas ? "" : "fila-tabla"} align-middle ${pendiente ? "opacity-50" : ""}`}>
-      <td className="cifra hidden py-2.5 pr-3 text-xs text-tenue sm:table-cell"><span className="block">{diaSemana(f.fecha)}</span>{f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)}</td>
+      <td className="cifra hidden py-2.5 pr-3 text-xs text-tenue sm:table-cell">
+        <FechaEditable id={f.id} fecha={f.fecha} editable={f.manual} mostrar={(x) => <><span className="block">{diaSemana(x)}</span>{x.slice(8, 10)}/{x.slice(5, 7)}</>} />
+      </td>
       <td className="py-2.5 pr-3">
         <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable} className="font-medium" />
         <span className="block text-xs text-tenue">
-          <span className="cifra sm:hidden">{diaSemana(f.fecha)} {f.fecha.slice(8, 10)}/{f.fecha.slice(5, 7)} · </span>{f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
+          <span className="cifra sm:hidden"><FechaEditable id={f.id} fecha={f.fecha} editable={f.manual} mostrar={diaYFecha} /> · </span>{f.medio}{f.compartido && <span className="text-compartido"> · tu parte de {plata(f.total)}</span>}
         </span>
         {f.deudas && <ResumenDeudas total={f.total} deudas={f.deudas} />}
         <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">

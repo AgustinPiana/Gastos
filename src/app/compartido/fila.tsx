@@ -3,6 +3,7 @@
 import { ArrowDownLeft, ArrowUpRight, Trash2 } from "lucide-react";
 import { diaYFecha } from "@/lib/fechas";
 import { useState, useTransition } from "react";
+import { FechaEditable } from "@/components/fecha-editable";
 import { NombreEditable } from "@/components/nombre-editable";
 import { categoriasPara, SIN_CATEGORIA } from "@/lib/categorias";
 import { borrar, cambiarCategoria } from "../cargar/acciones";
@@ -19,6 +20,8 @@ export interface FilaVista {
   total: number;
   esPlata: boolean;
   editable: boolean;
+  /** cargado a mano: también se le puede cambiar la fecha */
+  manual: boolean;
 }
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
@@ -39,7 +42,7 @@ export function FilaCompartida({ f }: { f: FilaVista }) {
       <span className="min-w-0 flex-1">
         <NombreEditable id={f.id} nombre={f.descripcion} original={f.original} editable={f.editable && !f.esPlata} className="font-medium" />
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-tenue">
-          <span>{diaYFecha(f.fecha)}</span>
+          <span><FechaEditable id={f.id} fecha={f.fecha} editable={f.manual} mostrar={diaYFecha} /></span>
           <span>· {f.detalle}</span>
           {!f.esPlata && (f.editable ? (
             <select

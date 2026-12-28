@@ -48,6 +48,7 @@ function vista(f: FilaSaldo, rol: Rol, otro: string): FilaVista {
     total: Math.abs(f.montoArs),
     esPlata,
     editable: true,
+    manual: f.fuente === "manual",
   };
 }
 
