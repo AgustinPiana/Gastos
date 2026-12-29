@@ -9,6 +9,8 @@ import { exigirAcceso } from "@/lib/acceso";
 import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { deudasPendientes } from "@/lib/deudas";
+import { haberDe, type Haber } from "@/lib/haber";
+import { sigueHaber } from "@/lib/medios";
 import { sigueIngresos } from "@/lib/ingresos";
 import { loQueViene } from "@/lib/a-futuro";
 import type { ProximasCuotas } from "@/lib/cuotas";
@@ -44,8 +46,8 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const rol = await exigirAcceso();
   const titular = rol === "yo";
   const conIngresos = sigueIngresos(rol);
-  const [filas, sinCategoria, pendientes] = await Promise.all([
-    movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [],
+  const [filas, sinCategoria, pendientes, haber] = await Promise.all([
+    movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [], sigueHaber(rol) ? haberDe(rol) : undefined,
   ]);
   const teDeben = pendientes.reduce((s, x) => s + x.monto, 0);
   const { cuotas, proyeccion } = await loQueViene(rol, filas);
@@ -57,7 +59,10 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <div className="panel mt-6 flex flex-col items-start gap-4 lg:mt-0">
         <h1 className="text-2xl font-semibold">Todavía no hay gastos cargados</h1>
         <p className="text-sm text-tenue">Cargá tus gastos desde el botón + y Linguini arma el resto.</p>
-        <Link href="/cargar" className="btn"><Plus className="size-4" />Cargar un gasto</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/cargar" className="btn"><Plus className="size-4" />Cargar un gasto</Link>
+          {haber !== undefined && <Link href="/haber" className="btn-sec">Ver tu Haber</Link>}
+        </div>
       </div>
     );
   }
@@ -96,6 +101,8 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           )}
         </div>
       )}
+
+      {haber !== undefined && <PanelHaber h={haber} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Número principal */}
@@ -239,6 +246,33 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Cuánto tiene y cuánto debe hoy (no depende del mes elegido). */
+function PanelHaber({ h }: { h: Haber | null }) {
+  return (
+    <Link href="/haber" className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-3 transition hover:bg-superficie-2">
+      {h ? (
+        <>
+          <span>
+            <span className="block text-sm text-tenue">Tenés hoy</span>
+            <span className="cifra text-2xl font-semibold">{plata(h.total)}</span>
+          </span>
+          <span className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-tenue">
+            <span>Efectivo <span className="cifra text-tinta">{plata(h.efectivo)}</span></span>
+            <span>Mercado Pago <span className="cifra text-tinta">{plata(h.mercadopago)}</span></span>
+            {h.credito > 0 && <span>Debés de crédito <span className="cifra text-acento">{plata(h.credito)}</span></span>}
+          </span>
+          {h.sinMedio.length > 0 && <span className="chip bg-marca/15 py-1 text-marca">{h.sinMedio.length} sin decir con qué fue</span>}
+        </>
+      ) : (
+        <>
+          <span className="text-sm"><span className="block font-semibold">Haber</span><span className="text-tenue">Poné cuánto tenés y Linguini lleva la cuenta.</span></span>
+          <ChevronRight className="size-5 text-tenue" />
+        </>
+      )}
+    </Link>
   );
 }
 

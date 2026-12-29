@@ -12,6 +12,7 @@ const revalidar = () => {
   revalidatePath("/movimientos");
   revalidatePath("/compartido");
   revalidatePath("/reglas");
+  revalidatePath("/haber");
   revalidatePath("/");
 };
 

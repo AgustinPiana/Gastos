@@ -59,7 +59,7 @@ export async function leerArchivos(form: FormData): Promise<Lectura> {
   const [reglas, existentes, aMano, delOtro, borrados] = await Promise.all([
     obtenerReglas(),
     idsExistentes(movimientos.map((m) => m.id)),
-    yaCargadosAMano(rol, movimientos.filter((m) => m.tipo === "gasto")),
+    yaCargadosAMano(rol, movimientos.filter((m) => m.tipo === "gasto" || m.tipo === "ingreso")),
     transferenciasDelOtroResumen(rol, entreUstedes),
     idsBorrados(movimientos.map((m) => m.id)),
   ]);
@@ -110,6 +110,7 @@ export async function confirmarImportacion(enviados: MovimientoConfirmado[], reg
   // "me pagó" marcado a mano + la transferencia que llega ahora en el resumen: se enlazan
   if (sigueIngresos(rol)) await enlazarCobrosImportados(rol, movs);
   revalidatePath("/ingresos");
+  revalidatePath("/haber");
   revalidatePath("/");
   revalidatePath("/compartido");
   revalidatePath("/movimientos");

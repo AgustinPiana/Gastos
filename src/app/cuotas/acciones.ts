@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
+import { esCategoria } from "@/lib/categorias";
 import { sumarMeses } from "@/lib/cuotas";
 import { hoyAR, leerMonto } from "@/lib/manual";
 import { guardarCuotaCargada, quitarCuotaCargada } from "@/lib/repositorio";
@@ -9,7 +10,7 @@ import { guardarCuotaCargada, quitarCuotaCargada } from "@/lib/repositorio";
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/cuotas", "/proyeccion"]) revalidatePath(r);
+  for (const r of ["/", "/cuotas", "/proyeccion", "/haber", "/personales", "/compartido", "/movimientos"]) revalidatePath(r);
 };
 
 export async function cargarCuotas(_: Resultado, form: FormData): Promise<Resultado> {
@@ -25,7 +26,9 @@ export async function cargarCuotas(_: Resultado, form: FormData): Promise<Result
   if (!Number.isInteger(total) || total < 1 || total > 60) return { ok: false, error: "Las cuotas tienen que ser entre 1 y 60." };
   if (!Number.isInteger(proxima) || proxima < 1 || proxima > total) return { ok: false, error: `La próxima cuota tiene que ser entre 1 y ${total}.` };
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo) || periodo < hoy || periodo > sumarMeses(hoy, 12)) return { ok: false, error: "Elegí en qué mes la pagás." };
-  await guardarCuotaCargada(rol, { nombre, monto, total, proxima, periodo, compartida: form.get("destino") === "compartido" });
+  const categoria = String(form.get("categoria") ?? "");
+  if (!esCategoria(categoria)) return { ok: false, error: "Elegí una categoría." };
+  await guardarCuotaCargada(rol, { categoria, nombre, monto, total, proxima, periodo, compartida: form.get("destino") === "compartido" });
   revalidar();
   return { ok: true, mensaje: `Listo: ${nombre}.` };
 }

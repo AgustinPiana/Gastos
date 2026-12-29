@@ -5,12 +5,13 @@ import { exigirAcceso } from "@/lib/acceso";
 import { cambiarCategoriaIngreso, desmarcarCobrada, guardarDeudas, ingresoManual, marcarCobrada } from "@/lib/deudas";
 import { esCategoriaIngreso, sigueIngresos } from "@/lib/ingresos";
 import { leerMonto } from "@/lib/manual";
+import { esMedioDePlata, sigueHaber } from "@/lib/medios";
 import { guardarMovimientos } from "@/lib/repositorio";
 
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/personales", "/ingresos", "/movimientos", "/cuotas", "/proyeccion"]) revalidatePath(r);
+  for (const r of ["/", "/personales", "/ingresos", "/movimientos", "/cuotas", "/proyeccion", "/haber"]) revalidatePath(r);
 };
 
 async function quienSigue() {
@@ -35,10 +36,10 @@ export async function guardarQuienesDeben(movimientoId: string, lista: { quien: 
   return null;
 }
 
-/** Te pagaron (con el ingreso que lo saldó, si se sabe). */
-export async function meCobro(deudaId: number, cobroId: string | null = null): Promise<void> {
+/** Te pagaron (con el ingreso que lo saldó, si se sabe; si no, dónde te entró). */
+export async function meCobro(deudaId: number, cobroId: string | null = null, medio: string | null = null): Promise<void> {
   const rol = await quienSigue();
-  await marcarCobrada(rol, deudaId, cobroId);
+  await marcarCobrada(rol, deudaId, cobroId, sigueHaber(rol) && esMedioDePlata(medio) ? medio : null);
   revalidar();
 }
 
@@ -65,7 +66,9 @@ export async function cargarIngreso(_: Resultado, form: FormData): Promise<Resul
   if (!descripcion) return { ok: false, error: "Falta qué fue." };
   if (!(monto > 0)) return { ok: false, error: "El monto tiene que ser un número mayor a cero." };
   if (!esCategoriaIngreso(categoria)) return { ok: false, error: "Categoría inválida." };
-  await guardarMovimientos([ingresoManual(rol, { fecha, descripcion, monto, categoria })]);
+  const medio = form.get("medio");
+  if (sigueHaber(rol) && !esMedioDePlata(medio)) return { ok: false, error: "Falta dónde te entró." };
+  await guardarMovimientos([ingresoManual(rol, { fecha, descripcion, monto, categoria, medio: sigueHaber(rol) && esMedioDePlata(medio) ? medio : null })]);
   revalidar();
   return { ok: true, mensaje: `Listo: ${descripcion}.` };
 }

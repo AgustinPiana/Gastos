@@ -1,3 +1,4 @@
+import { asentarCuotas } from "./cuotas";
 import { ESQUEMA, MIGRACIONES } from "./esquema";
 import { sembrarSiVacia } from "./semilla";
 
@@ -11,8 +12,22 @@ export interface Base {
 }
 
 let base: Promise<Base> | null = null;
+/** Mes hasta el que ya se asentaron las cuotas: se hace una vez por mes (y al conectar). */
+let asentado: { mes: string; listo: Promise<void> } | null = null;
 
-export function db(): Promise<Base> {
+export async function db(): Promise<Base> {
+  const b = await conexion();
+  const hoy = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  if (asentado?.mes !== hoy.slice(0, 7)) {
+    const este = { mes: hoy.slice(0, 7), listo: asentarCuotas(b, hoy) };
+    asentado = este;
+    este.listo.catch(() => { if (asentado === este) asentado = null; });
+  }
+  await asentado!.listo;
+  return b;
+}
+
+function conexion(): Promise<Base> {
   base ??= conectar().catch((e) => {
     base = null;
     throw e;

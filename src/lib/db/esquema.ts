@@ -67,7 +67,7 @@ export const ESQUEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS deudas_movimiento ON deudas (movimiento_id)`,
   // 2026-12: compras en cuotas cargadas a mano (las que no vienen en un resumen importado).
-  // Son un aviso de lo que falta pagar: no suman como gasto. parte_mia es la del titular, como en movimientos.
+  // Dicen lo que falta pagar; cada una pasa a ser gasto en su mes. parte_mia es la del titular, como en movimientos.
   `CREATE TABLE IF NOT EXISTS cuotas_cargadas (
     id            serial PRIMARY KEY,
     de            text NOT NULL,
@@ -96,6 +96,21 @@ export const ESQUEMA = [
     borrado_por   text NOT NULL,
     borrado_en    timestamptz NOT NULL DEFAULT now()
   )`,
+  // 2026-12: haber. Con qué se pagó o dónde entró (efectivo, mercadopago, credito; null = no se sabe).
+  // medio_a, solo en pases entre cuentas propias: a dónde fue la plata.
+  `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS medio text`,
+  `ALTER TABLE movimientos ADD COLUMN IF NOT EXISTS medio_a text`,
+  `ALTER TABLE deudas ADD COLUMN IF NOT EXISTS medio text`,
+  // lo que tenía cada uno el día que empezó a contar (credito = lo que debía)
+  `CREATE TABLE IF NOT EXISTS haber_inicial (
+    de            text PRIMARY KEY,
+    desde         date NOT NULL,
+    efectivo      numeric(14,2) NOT NULL,
+    mercadopago   numeric(14,2) NOT NULL,
+    credito       numeric(14,2) NOT NULL
+  )`,
+  // 2026-12: cada cuota cargada cuenta como gasto en su mes (ver db/cuotas.ts)
+  `ALTER TABLE cuotas_cargadas ADD COLUMN IF NOT EXISTS categoria text`,
 ];
 
 /**

@@ -2,6 +2,7 @@ import type { Rol } from "./acceso";
 import { db } from "./db";
 import { DEVOLUCION, type CategoriaIngreso } from "./ingresos";
 import { nuevoManual, hoyAR } from "./manual";
+import type { Medio } from "./medios";
 import type { MovimientoConfirmado } from "./repositorio";
 
 /**
@@ -82,8 +83,8 @@ export async function guardarDeudas(rol: Rol, movimientoId: string, lista: { qui
   return null;
 }
 
-/** Te pagaron. Con `cobroId`, el ingreso con que te pagaron (pasa a "Devolución"). */
-export async function marcarCobrada(rol: Rol, deudaId: number, cobroId: string | null = null): Promise<boolean> {
+/** Te pagaron. Con `cobroId`, el ingreso con que te pagaron (pasa a "Devolución"); si no, dónde te entró. */
+export async function marcarCobrada(rol: Rol, deudaId: number, cobroId: string | null = null, medio: Medio | null = null): Promise<boolean> {
   const b = await db();
   if (cobroId) {
     const [ing] = await b.query<{ fecha: string }>(
@@ -93,7 +94,7 @@ export async function marcarCobrada(rol: Rol, deudaId: number, cobroId: string |
     const f = await b.query(`UPDATE deudas SET cobrada_el = $3, cobro_id = $4 WHERE id = $1 AND de = $2 RETURNING id`, [deudaId, rol, ing.fecha, cobroId]);
     return f.length > 0;
   }
-  const f = await b.query(`UPDATE deudas SET cobrada_el = $3 WHERE id = $1 AND de = $2 AND cobrada_el IS NULL RETURNING id`, [deudaId, rol, hoyAR()]);
+  const f = await b.query(`UPDATE deudas SET cobrada_el = $3, medio = $4 WHERE id = $1 AND de = $2 AND cobrada_el IS NULL RETURNING id`, [deudaId, rol, hoyAR(), medio]);
   return f.length > 0;
 }
 
@@ -101,7 +102,7 @@ export async function marcarCobrada(rol: Rol, deudaId: number, cobroId: string |
 export async function desmarcarCobrada(rol: Rol, deudaId: number): Promise<void> {
   const b = await db();
   const [d] = await b.query<{ cobro: string | null }>(
-    `UPDATE deudas n SET cobrada_el = NULL, cobro_id = NULL FROM deudas v
+    `UPDATE deudas n SET cobrada_el = NULL, cobro_id = NULL, medio = NULL FROM deudas v
      WHERE n.id = v.id AND n.id = $1 AND n.de = $2 RETURNING v.cobro_id AS cobro`, [deudaId, rol]);
   if (d?.cobro) await soltarIngreso(d.cobro);
 }
@@ -149,8 +150,8 @@ export async function periodosDeIngresos(rol: Rol): Promise<string[]> {
   return filas.map((f) => f.periodo);
 }
 
-export function ingresoManual(rol: Rol, d: { fecha: string; descripcion: string; monto: number; categoria: string }): MovimientoConfirmado {
-  return nuevoManual(d.fecha, d.descripcion, -d.monto, { tipo: "ingreso", categoria: d.categoria, destino: null, pagadoPor: rol, parteMia: 100, de: rol });
+export function ingresoManual(rol: Rol, d: { fecha: string; descripcion: string; monto: number; categoria: string; medio?: Medio | null }): MovimientoConfirmado {
+  return nuevoManual(d.fecha, d.descripcion, -d.monto, { tipo: "ingreso", categoria: d.categoria, destino: null, pagadoPor: rol, parteMia: 100, de: rol, medio: d.medio });
 }
 
 export async function cambiarCategoriaIngreso(rol: Rol, id: string, categoria: CategoriaIngreso): Promise<void> {
@@ -192,7 +193,8 @@ export async function enlazarCobrosImportados(rol: Rol, movs: MovimientoConfirma
   const b = await db();
   const sueltas = await b.query<{ id: number; monto: number; cobradaEl: string }>(
     `SELECT id, monto::float8 AS monto, to_char(cobrada_el, 'YYYY-MM-DD') AS "cobradaEl"
-     FROM deudas WHERE de = $1 AND cobrada_el IS NOT NULL AND cobro_id IS NULL ORDER BY cobrada_el`, [rol]);
+     FROM deudas WHERE de = $1 AND cobrada_el IS NOT NULL AND cobro_id IS NULL
+       AND medio IS DISTINCT FROM 'efectivo' ORDER BY cobrada_el`, [rol]);
   let n = 0;
   const usados = new Set<string>();
   for (const d of sueltas) {

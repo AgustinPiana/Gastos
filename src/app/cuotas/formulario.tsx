@@ -2,6 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
+import { categoriasPara } from "@/lib/categorias";
 import { borrarCuotas, cargarCuotas } from "./acciones";
 
 export function CargarCuotas({ meses, otro, titular, abierto }: { meses: [string, string][]; otro: string; titular: boolean; abierto: boolean }) {
@@ -39,6 +40,12 @@ export function CargarCuotas({ meses, otro, titular, abierto }: { meses: [string
             </select>
           </label>
         </div>
+        <label className="block">
+          <span className="etiqueta">Categoría</span>
+          <select name="categoria" defaultValue="Otros" className="campo">
+            {categoriasPara(titular || compartido ? "yo" : "pareja").filter((c) => c !== "Impuestos y comisiones").map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
         <div className="flex rounded-xl bg-superficie-2 p-1">
           <input type="hidden" name="destino" value={compartido ? "compartido" : "personal"} />
           {([[false, "Es mía"], [true, `A medias con ${otro}`]] as const).map(([v, t]) => (
@@ -48,8 +55,9 @@ export function CargarCuotas({ meses, otro, titular, abierto }: { meses: [string
         </div>
         <p className="text-xs leading-relaxed text-tenue">
           {compartido ? `${otro} va a ver su mitad. ` : `${otro} no la ve. `}
-          Esto anota lo que falta pagar, no suma como gasto del mes.
+          Cada cuota cuenta sola como gasto en su mes{compartido && ", y la mitad entra en Compartidos"}: no la cargues de nuevo.
           {titular && " Las de Santander y Macro no las cargues: salen solas del resumen."}
+          {!titular && " En Haber se agrega entera a lo que debés, y baja cuando anotás que la pagaste."}
         </p>
         <button disabled={enviando} className="btn w-full !py-3">{enviando ? "Guardando…" : "Guardar"}</button>
         {res && <p role="status" className={`rounded-xl px-4 py-3 text-sm ${res.ok ? "bg-compartido/15 text-compartido" : "bg-acento/15 text-acento"}`}>{res.ok ? res.mensaje : res.error}</p>}
@@ -63,7 +71,7 @@ export function BorrarCuotas({ id, nombre }: { id: number; nombre: string }) {
   const [borrando, empezar] = useTransition();
   return seguro ? (
     <button disabled={borrando} onClick={() => empezar(() => borrarCuotas(id))} onBlur={() => setSeguro(false)}
-      className="chip bg-acento/15 py-1 text-acento">{borrando ? "Borrando…" : "¿Borrar?"}</button>
+      className="chip bg-acento/15 py-1 text-acento">{borrando ? "Borrando…" : "¿Borrar las que faltan?"}</button>
   ) : (
     <button onClick={() => setSeguro(true)} aria-label={`Borrar ${nombre}`} className="grid size-8 place-items-center rounded-full text-tenue hover:bg-superficie-2 hover:text-acento">
       <Trash2 className="size-4" />

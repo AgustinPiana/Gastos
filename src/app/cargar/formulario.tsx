@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import type { Rol } from "@/lib/acceso";
 import { categoriasPara } from "@/lib/categorias";
 import { CATEGORIAS_INGRESO, sigueIngresos } from "@/lib/ingresos";
+import { MEDIOS, sigueHaber, type Medio } from "@/lib/medios";
 import { cargarIngreso } from "../ingresos/acciones";
 import { cargarGasto, cargarPlata, type Resultado } from "./acciones";
 
@@ -31,6 +32,23 @@ function Segmento<T extends string>({ nombre, valor, setValor, opciones }: {
           {t}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Con qué se pagó o dónde entró: de ahí sale el Haber. */
+function CampoMedio({ pregunta, conCredito = false }: { pregunta: string; conCredito?: boolean }) {
+  const [medio, setMedio] = useState<Medio>("mercadopago");
+  const opciones = (Object.keys(MEDIOS) as Medio[]).filter((m) => m !== "credito" || conCredito);
+  return (
+    <div>
+      <span className="etiqueta mb-1.5">{pregunta}</span>
+      <Segmento nombre="medio" valor={medio} setValor={setMedio} opciones={opciones.map((m) => [m, MEDIOS[m]])} />
+      {medio === "credito" && (
+        <p className="mt-2 text-xs leading-relaxed text-tenue">
+          Suma a lo que debés de crédito. Si lo pagás en cuotas, cargalo en <Link href="/cuotas" className="text-marca hover:underline">Cuotas</Link> y no acá.
+        </p>
+      )}
     </div>
   );
 }
@@ -82,7 +100,7 @@ export function FormularioCarga({ rol, otro, inicial }: { rol: Rol; otro: string
           </button>
         ))}
       </div>
-      {modo === "plata" ? <FormPlata otro={otro} /> : modo === "ingreso" ? <FormIngreso /> : <FormGasto key={modo} rol={rol} otro={otro} compartido={modo === "compartido"} />}
+      {modo === "plata" ? <FormPlata rol={rol} otro={otro} /> : modo === "ingreso" ? <FormIngreso rol={rol} /> : <FormGasto key={modo} rol={rol} otro={otro} compartido={modo === "compartido"} />}
     </div>
   );
 }
@@ -130,6 +148,7 @@ function FormGasto({ rol, otro, compartido }: { rol: Rol; otro: string; comparti
           </div>
         </>
       )}
+      {sigueHaber(rol) && (!compartido || pago === "yo") && <CampoMedio pregunta="¿Con qué lo pagaste?" conCredito />}
       <button disabled={enviando} className="btn w-full !py-3 !text-base">{enviando ? "Guardando…" : "Guardar gasto"}</button>
       <Mensaje res={res} />
       {res?.ok && (
@@ -141,7 +160,7 @@ function FormGasto({ rol, otro, compartido }: { rol: Rol; otro: string; comparti
   );
 }
 
-function FormPlata({ otro }: { otro: string }) {
+function FormPlata({ rol, otro }: { rol: Rol; otro: string }) {
   const [res, accion, enviando] = useActionState(cargarPlata, null);
   const [direccion, setDireccion] = useState<"di" | "recibi">("di");
   const [motivo, setMotivo] = useState<"prestamo" | "devolucion" | "transferencia">("prestamo");
@@ -168,6 +187,7 @@ function FormPlata({ otro }: { otro: string }) {
         <span className="etiqueta mb-1.5">¿Qué es?</span>
         <Segmento nombre="motivo" valor={motivo} setValor={setMotivo} opciones={[["prestamo", "Préstamo"], ["devolucion", "Devolución"], ["transferencia", "Otra"]]} />
       </div>
+      {sigueHaber(rol) && <CampoMedio pregunta="¿Cómo fue?" />}
       <div className="grid grid-cols-2 gap-3">
         <label>
           <span className="etiqueta">Nota (opcional)</span>
@@ -190,7 +210,7 @@ function FormPlata({ otro }: { otro: string }) {
   );
 }
 
-function FormIngreso() {
+function FormIngreso({ rol }: { rol: Rol }) {
   const [res, accion, enviando] = useActionState(cargarIngreso, null);
   return (
     <form action={accion} className="panel space-y-4">
@@ -211,6 +231,7 @@ function FormIngreso() {
           <input name="fecha" type="date" required defaultValue={hoy()} className="campo" />
         </label>
       </div>
+      {sigueHaber(rol) && <CampoMedio pregunta="¿Dónde te entró?" />}
       <p className="text-xs leading-relaxed text-tenue">
         Si alguien te devuelve plata que le pusiste, no lo cargues acá: marcalo como pagado en <Link href="/ingresos" className="text-marca hover:underline">Ingresos → Te deben</Link>.
       </p>

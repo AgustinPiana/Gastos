@@ -6,12 +6,13 @@ import { esCategoria } from "@/lib/categorias";
 import { guardarDeudas } from "@/lib/deudas";
 import { parteIgual, sigueIngresos } from "@/lib/ingresos";
 import { gastoManual, leerMonto, MOTIVOS, plataManual, type Motivo, type Reparto } from "@/lib/manual";
+import { esMedio, esMedioDePlata, sigueHaber } from "@/lib/medios";
 import { actualizarMovimiento, borrarMovimiento, cambiarFechaManual, guardarMovimientos, puedeEditar, recuperarBorrado } from "@/lib/repositorio";
 
 export type Resultado = { ok: true; mensaje: string } | { ok: false; error: string } | null;
 
 const revalidar = () => {
-  for (const r of ["/", "/personales", "/compartido", "/movimientos", "/ingresos", "/cuotas", "/proyeccion"]) revalidatePath(r);
+  for (const r of ["/", "/personales", "/compartido", "/movimientos", "/ingresos", "/cuotas", "/proyeccion", "/haber"]) revalidatePath(r);
 };
 
 const fechaValida = (f: string) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f));
@@ -29,11 +30,14 @@ export async function cargarGasto(_: Resultado, form: FormData): Promise<Resulta
   if (!(monto > 0)) return { ok: false, error: "El monto tiene que ser un número mayor a cero." };
   if (!esCategoria(categoria)) return { ok: false, error: "Categoría inválida." };
   if (!["mitad", "mio", "otro"].includes(reparto)) return { ok: false, error: "Reparto inválido." };
+  const compartido = form.get("destino") === "compartido";
+  const pagoYo = !compartido || form.get("pago") !== "otro";
+  const medio = form.get("medio");
+  if (sigueHaber(rol) && pagoYo && !esMedio(medio)) return { ok: false, error: "Falta con qué lo pagaste." };
 
   const m = gastoManual(rol, {
     fecha, descripcion, monto, categoria, reparto,
-    compartido: form.get("destino") === "compartido",
-    pagoYo: form.get("pago") !== "otro",
+    compartido, pagoYo, medio: sigueHaber(rol) && esMedio(medio) ? medio : null,
   });
   await guardarMovimientos([m]);
   // "¿pagaste por otros?": partes iguales entre quienes te deben y vos
@@ -57,9 +61,12 @@ export async function cargarPlata(_: Resultado, form: FormData): Promise<Resulta
   if (!fechaValida(fecha)) return { ok: false, error: "Falta la fecha." };
   if (!(monto > 0)) return { ok: false, error: "El monto tiene que ser un número mayor a cero." };
   if (!(motivo in MOTIVOS)) return { ok: false, error: "Motivo inválido." };
+  const medio = form.get("medio");
+  if (sigueHaber(rol) && !esMedioDePlata(medio)) return { ok: false, error: "Falta si fue en efectivo o por Mercado Pago." };
 
   await guardarMovimientos([plataManual(rol, {
     fecha, monto, motivo, nota: String(form.get("nota") ?? "").trim().slice(0, 120), diYo: form.get("direccion") !== "recibi",
+    medio: sigueHaber(rol) && esMedioDePlata(medio) ? medio : null,
   })]);
   revalidar();
   return { ok: true, mensaje: `Listo: ${MOTIVOS[motivo].toLowerCase()} anotado.` };

@@ -9,6 +9,7 @@ import { exigirAcceso } from "@/lib/acceso";
 import { deudasCobradasEn, deudasPendientes, ingresosDelMes, periodosDeIngresos, sugerirCobros } from "@/lib/deudas";
 import { DEVOLUCION, sigueIngresos } from "@/lib/ingresos";
 import { hoyAR } from "@/lib/manual";
+import { sigueHaber } from "@/lib/medios";
 import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
 import { FilaDeuda, FilaIngreso } from "./filas";
 
@@ -62,7 +63,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/ingresos">, "searchP
               const s = sugerencias.get(d.id);
               return (
                 <FilaDeuda
-                  key={d.id} id={d.id} quien={d.quien} monto={d.monto} gasto={d.gasto} fecha={fechaCorta(d.fecha)}
+                  key={d.id} id={d.id} quien={d.quien} monto={d.monto} gasto={d.gasto} fecha={fechaCorta(d.fecha)} preguntarMedio={sigueHaber(rol)}
                   sugerencia={s ? { id: s.id, texto: `${s.nota || s.descripcion} del ${fechaCorta(s.fecha)}` } : null}
                 />
               );

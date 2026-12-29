@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarClock, ChartLine, HeartHandshake, LayoutGrid, Sparkles, Upload, User, Wallet, Wand2 } from "lucide-react";
+import { ArrowLeftRight, Banknote, CalendarClock, ChartLine, HeartHandshake, LayoutGrid, Sparkles, Upload, User, Wallet, Wand2 } from "lucide-react";
 
 /** Secciones de la app (se usan en la barra lateral, las pestañas y la página "Más"). */
 export const PRINCIPALES = [
@@ -8,6 +8,9 @@ export const PRINCIPALES = [
   { href: "/preguntar", texto: "Preguntale", Icono: Sparkles },
 ];
 
+
+/** Cuánto tiene y cuánto debe; solo para quien lo sigue (ver sigueHaber). */
+export const DE_HABER = [{ href: "/haber", texto: "Haber", Icono: Banknote }];
 
 /** Movimientos, importar y reglas. */
 export const DEL_TITULAR = [

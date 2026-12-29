@@ -1,9 +1,12 @@
 import type { Rol } from "./acceso";
 import { db } from "./db";
+import { asentarCuotas } from "./db/cuotas";
+import { hoyAR } from "./manual";
 import { sumarMeses, type FilaCuota, type UltimoResumen } from "./cuotas";
 import { SQL_LE_DEBEN } from "./deudas";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
+import type { Medio } from "./medios";
 import type { Ajustes } from "./proyeccion";
 import type { FilaSaldo } from "./saldo";
 import type { Fuente, Movimiento, TipoMovimiento } from "./tipos";
@@ -21,6 +24,10 @@ export interface MovimientoConfirmado extends Movimiento {
   nota?: string | null;
   /** Si no cuenta (tipo "excluido"): el tipo que tenía, para volver a contarlo. */
   tipoAntes?: TipoMovimiento | null;
+  /** Con qué lo pagó quien lo pagó (ver haber.ts). */
+  medio?: Medio | null;
+  /** En un pase entre cuentas propias: a dónde fue. */
+  medioA?: Medio | null;
 }
 
 export type ReglaNueva = Omit<Regla, "id">;
@@ -59,13 +66,13 @@ export async function guardarReglas(reglas: ReglaNueva[]): Promise<number> {
 const COLUMNAS = [
   "id", "fuente", "fecha", "periodo", "descripcion", "comercio", "monto", "moneda", "monto_ars", "tc",
   "tc_estimado", "cuota_actual", "cuota_total", "tipo", "referencia", "archivo", "destino", "categoria",
-  "pagado_por", "parte_mia", "de", "nota", "tipo_antes",
+  "pagado_por", "parte_mia", "de", "nota", "tipo_antes", "medio", "medio_a",
 ] as const;
 
 const valores = (m: MovimientoConfirmado) => [
   m.id, m.fuente, m.fecha, m.periodo, m.descripcion, m.comercio, m.monto, m.moneda, m.montoArs,
   m.cambio?.tc ?? null, m.cambio?.estimado ?? false, m.cuota?.actual ?? null, m.cuota?.total ?? null,
-  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo", m.nota ?? null, m.tipoAntes ?? null,
+  m.tipo, m.referencia, m.archivo, m.destino, m.categoria, m.pagadoPor, m.parteMia, m.de ?? "yo", m.nota ?? null, m.tipoAntes ?? null, m.medio ?? null, m.medioA ?? null,
 ];
 
 /**
@@ -192,20 +199,33 @@ export interface CuotaCargada {
   periodo: string;
   total: number;
   compartida: boolean;
+  categoria?: string | null;
 }
 
 export async function guardarCuotaCargada(rol: Rol, c: CuotaCargada): Promise<void> {
   const b = await db();
   await b.query(
-    `INSERT INTO cuotas_cargadas (de, nombre, monto, proxima, total, periodo, destino, parte_mia) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [rol, c.nombre, c.monto, c.proxima, c.total, c.periodo, c.compartida ? "compartido" : "personal", c.compartida ? 50 : 100],
+    `INSERT INTO cuotas_cargadas (de, nombre, monto, proxima, total, periodo, destino, parte_mia, categoria) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [rol, c.nombre, c.monto, c.proxima, c.total, c.periodo, c.compartida ? "compartido" : "personal", c.compartida ? 50 : 100, c.categoria ?? null],
   );
+  await asentarCuotas(b, hoyAR()); // si la primera es de este mes, ya cuenta
 }
 
-/** Solo la borra quien la cargó. */
+/**
+ * Solo la borra quien la cargó. Se van las cuotas desde este mes; las de meses anteriores ya fueron
+ * gasto (y deuda) y quedan: la compra se acorta en vez de desaparecer.
+ */
 export async function quitarCuotaCargada(rol: Rol, id: number): Promise<boolean> {
   const b = await db();
-  return (await b.query(`DELETE FROM cuotas_cargadas WHERE id = $1 AND de = $2 RETURNING id`, [id, rol])).length > 0;
+  const mes = hoyAR().slice(0, 7);
+  const [c] = await b.query<{ proxima: number; periodo: string }>(`SELECT proxima, periodo FROM cuotas_cargadas WHERE id = $1 AND de = $2`, [id, rol]);
+  if (!c) return false;
+  const numero = (p: string) => Number(p.slice(0, 4)) * 12 + Number(p.slice(5, 7));
+  const pasadas = numero(mes) - numero(c.periodo);
+  if (pasadas > 0) await b.query(`UPDATE cuotas_cargadas SET total = least(total, $2) WHERE id = $1`, [id, c.proxima - 1 + pasadas]);
+  else await b.query(`DELETE FROM cuotas_cargadas WHERE id = $1`, [id]);
+  await b.query(`DELETE FROM movimientos WHERE id LIKE $1 AND cuota_actual >= $2`, [`cuota:${id}:%`, c.proxima + Math.max(0, pasadas)]);
+  return true;
 }
 
 // ─── Proyección: lo que cada uno corrige a mano ─────────────────────────────
@@ -248,7 +268,7 @@ export async function quitarPagosManualesRepetidos(importados: MovimientoConfirm
     const filas = await b.query<{ id: string }>(
       `DELETE FROM movimientos WHERE id = (
          SELECT id FROM movimientos
-         WHERE fuente = 'manual' AND tipo = 'pago_pareja' AND abs(monto_ars - $1) < 1
+         WHERE fuente = 'manual' AND tipo = 'pago_pareja' AND medio IS DISTINCT FROM 'efectivo' AND abs(monto_ars - $1) < 1
            AND abs(fecha - $2::date) <= 10
          ORDER BY abs(fecha - $2::date) LIMIT 1)
        RETURNING id`,
@@ -556,8 +576,8 @@ export async function recuperarBorrado(rol: Rol, id: string): Promise<boolean> {
        ON CONFLICT (id) DO NOTHING RETURNING id
      ),
      d AS (
-       INSERT INTO deudas (movimiento_id, de, quien, monto, cobrada_el, cobro_id)
-       SELECT m.id, x.de, x.quien, x.monto, x.cobrada_el, (SELECT c.id FROM movimientos c WHERE c.id = x.cobro_id)
+       INSERT INTO deudas (movimiento_id, de, quien, monto, cobrada_el, cobro_id, medio)
+       SELECT m.id, x.de, x.quien, x.monto, x.cobrada_el, (SELECT c.id FROM movimientos c WHERE c.id = x.cobro_id), x.medio
        FROM m, r, jsonb_populate_recordset(NULL::deudas, r.deudas) x
      )
      SELECT id FROM m`,
@@ -584,16 +604,18 @@ export async function puedeEditar(rol: Rol, id: string): Promise<boolean> {
 }
 
 /**
- * Gastos importados que ya estaban cargados a mano (mismo monto, hasta 7 días de diferencia):
+ * Gastos e ingresos importados que ya estaban cargados a mano (mismo monto, hasta 7 días de diferencia):
  * si cargaron el gasto en la app y después llega el resumen de la tarjeta, no se duplica.
  * Cuenta lo personal de quien sube y lo compartido que pagó esa persona, lo haya cargado quien lo haya cargado.
+ * También un pago de tarjeta anotado en el Haber. Lo que se pagó en efectivo no puede estar en un resumen.
  */
 export async function yaCargadosAMano(rol: Rol, movs: { id: string; fecha: string; montoArs: number | null }[]): Promise<Set<string>> {
   if (!movs.length) return new Set();
   const b = await db();
   const manuales = await b.query<{ fecha: string; monto: number }>(
     `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, monto_ars::float8 AS monto FROM movimientos
-     WHERE fuente = 'manual' AND tipo = 'gasto' AND fecha >= $1::date - 10
+     WHERE fuente = 'manual' AND (tipo IN ('gasto', 'ingreso') OR (tipo = 'transferencia_propia' AND medio_a = 'credito'))
+       AND medio IS DISTINCT FROM 'efectivo' AND id NOT LIKE 'cuota:%' AND fecha >= $1::date - 10
        AND ((destino = 'compartido' AND pagado_por = $2) OR (destino IS DISTINCT FROM 'compartido' AND de = $2))`,
     [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha), rol],
   );
