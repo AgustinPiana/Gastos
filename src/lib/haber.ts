@@ -81,7 +81,8 @@ async function flujosDesde(rol: Rol, desde: string): Promise<Flujo[]> {
 }
 
 /** Lo que falta pagar, desde ese mes, de las compras en cuotas que cargó esta persona (enteras: se las debe a la tarjeta). */
-async function cuotasDesde(rol: Rol, desde: string): Promise<number> {
+async function cuotasDesde(rol: Rol, dia: string): Promise<number> {
+  const desde = dia < INICIO_HABER ? INICIO_HABER : dia; // las de antes ya están pagadas o en la planilla
   const b = await db();
   const filas = await b.query<{ monto: number; faltan: number; periodo: string }>(
     `SELECT monto::float8 AS monto, total - proxima + 1 AS faltan, periodo FROM cuotas_cargadas WHERE de = $1`, [rol]);
@@ -101,10 +102,8 @@ export async function haberDe(rol: Rol): Promise<Haber | null> {
   return { ...s, desde: i.desde, total: redondear(s.efectivo + s.mercadopago), cuotas, flujos, sinMedio: flujos.filter((f) => !f.medio) };
 }
 
-export const desdeCuando = () => (hoyAR() < INICIO_HABER ? INICIO_HABER : hoyAR());
-
 /** Cuotas ya cargadas, para avisar que están incluidas al decir cuánto se debe. */
-export const cuotasDelHaber = (rol: Rol) => cuotasDesde(rol, desdeCuando());
+export const cuotasDelHaber = (rol: Rol) => cuotasDesde(rol, hoyAR());
 
 /**
  * "Hoy tengo esto" (al empezar o para corregir). Vuelve a contar desde hoy: si después carga un gasto
@@ -112,7 +111,7 @@ export const cuotasDelHaber = (rol: Rol) => cuotasDesde(rol, desdeCuando());
  * para que el resultado sea justo lo que escribió.
  */
 export async function guardarHaber(rol: Rol, real: Saldos): Promise<void> {
-  const desde = desdeCuando();
+  const desde = hoyAR();
   const [flujos, cuotas] = await Promise.all([flujosDesde(rol, desde), cuotasDesde(rol, desde)]);
   const ya = aplicar({ efectivo: 0, mercadopago: 0, credito: 0 }, flujos, cuotas);
   const b = await db();

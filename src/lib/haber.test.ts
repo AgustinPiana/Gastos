@@ -23,9 +23,14 @@ describe("haber (PGlite en memoria)", () => {
     expect(await h.haberDe("pareja")).toBeNull();
     await repo.guardarMovimientos([gasto("viejo", "2026-12-20", 999)]);
     await h.guardarHaber("pareja", { efectivo: 50000, mercadopago: 200000, credito: 30000 });
-    expect((await h.haberDe("pareja"))!.desde).toBe("2027-01-01");
-    // lo de diciembre no cuenta
-    await repo.guardarMovimientos([gasto("diciembre", "2026-12-31", 1000)]);
+    expect((await h.haberDe("pareja"))!.desde).toBe("2026-12-30");
+    // cuenta desde ese mismo día: un compartido que pagó ella baja entero; el que pagó él, nada
+    await repo.guardarMovimientos([
+      gasto("super de hoy", "2026-12-30", 6000, { compartido: true, medio: "efectivo" }),
+      gasto("lo pago el hoy", "2026-12-30", 9000, { compartido: true, pagoYo: false }),
+    ]);
+    expect(await ver()).toEqual([44000, 200000, 244000, 30000]);
+    await repo.borrarMovimiento("pareja", "manual:super de hoy");
     hoy("2027-01-10");
     expect(await ver()).toEqual([50000, 200000, 250000, 30000]);
 

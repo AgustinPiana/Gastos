@@ -14,7 +14,7 @@ export const esMedioDePlata = (m: unknown): m is "efectivo" | "mercadopago" => m
 /** Quién lleva su Haber. Hoy solo la pareja: el titular además tiene bancos, que no se siguen acá. */
 export const sigueHaber = (rol: Rol) => rol === "pareja";
 
-/** Desde cuándo se carga todo. Quien arma su Haber antes, empieza a contar ese día. */
+/** Desde cuándo se carga todo en la app: antes, la historia viene de la planilla y las cuotas no cuentan solas. */
 export const INICIO_HABER = "2027-01-01";
 
 export const PASES = {

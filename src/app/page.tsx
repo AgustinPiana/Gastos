@@ -259,13 +259,15 @@ function PanelHaber({ h }: { h: Haber | null }) {
       {h ? (
         <>
           <span>
-            <span className="block text-sm text-tenue">Tenés hoy</span>
+            <span className="block text-sm text-tenue">Total de haber</span>
             <span className="cifra text-2xl font-semibold">{plata(h.total)}</span>
           </span>
-          <span className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-tenue">
-            <span>Efectivo <span className="cifra text-tinta">{plata(h.efectivo)}</span></span>
-            <span>Mercado Pago <span className="cifra text-tinta">{plata(h.mercadopago)}</span></span>
-            {h.credito > 0 && <span>Debés de crédito <span className="cifra text-acento">{plata(h.credito)}</span></span>}
+          <span className="grid w-full gap-1.5 text-sm sm:w-auto sm:min-w-64">
+            {([["Efectivo", h.efectivo], ["Mercado Pago", h.mercadopago], [h.credito < 0 ? "Crédito a favor" : "Crédito que debés", Math.abs(h.credito)]] as const).map(([t, n], i) => (
+              <span key={t} className="flex justify-between gap-6">
+                <span className="text-tenue">{t}</span><span className={`cifra font-medium ${i === 2 && h.credito > 0 ? "text-acento" : ""}`}>{plata(n)}</span>
+              </span>
+            ))}
           </span>
           {h.sinMedio.length > 0 && <span className="chip bg-marca/15 py-1 text-marca">{h.sinMedio.length} sin decir con qué fue</span>}
         </>

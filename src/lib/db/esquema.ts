@@ -162,4 +162,9 @@ export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
        WHERE categoria = 'Casa' AND (descripcion ILIKE '%municip%' OR comercio ILIKE '%municip%' OR nota ILIKE '%municip%')`,
     ],
   },
+  {
+    // el Haber iba a contar recién desde el 1 de enero; se empezó a usar antes
+    nombre: "2026-12-haber-desde-ya",
+    sentencias: [`UPDATE haber_inicial SET desde = '2026-12-30' WHERE desde = '2027-01-01'`],
+  },
 ];

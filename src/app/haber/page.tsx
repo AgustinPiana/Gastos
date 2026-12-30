@@ -67,29 +67,27 @@ async function Contenido() {
   const conMedio = h.flujos.filter((f) => f.medio);
   return (
     <div className="space-y-4">
-      {h.desde > hoy && (
-        <p className="rounded-xl bg-marca/15 px-4 py-3 text-sm text-marca">
-          Empieza a contar el {diaYMes(h.desde)}. Si ese día tenés otro monto, corregilo abajo.
-        </p>
-      )}
-
       <section className="panel">
-        <p className="text-sm text-tenue">Tenés en total</p>
-        <p className={`cifra mt-1 text-4xl font-semibold tracking-tight sm:text-6xl ${h.total < 0 ? "text-acento" : ""}`}>{plata(h.total)}</p>
-        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Dato Icono={Banknote} rotulo="Efectivo" valor={h.efectivo} />
-          <Dato Icono={Smartphone} rotulo="Mercado Pago" valor={h.mercadopago} />
-          <div className="col-span-2 rounded-xl bg-superficie-2 px-4 py-3 sm:col-span-1">
-            <dt className="flex items-center gap-2 text-xs text-tenue"><CreditCard className="size-3.5 text-acento" />{h.credito < 0 ? "Crédito a favor" : "Debés de crédito"}</dt>
-            <dd className={`cifra mt-1 text-lg font-semibold ${h.credito > 0 ? "text-acento" : ""}`}>{plata(Math.abs(h.credito))}</dd>
+        <dl>
+          <Renglon Icono={Banknote} rotulo="Efectivo" detalle="La plata que tenés en mano" valor={h.efectivo} />
+          <Renglon Icono={Smartphone} rotulo="Mercado Pago" detalle="Lo que tenés en la cuenta" valor={h.mercadopago} />
+          <div className="my-2 flex flex-wrap items-center justify-between gap-x-4 rounded-xl bg-superficie-2 px-4 py-4">
+            <dt>
+              <span className="block font-semibold">Total de haber</span>
+              <span className="block text-xs text-tenue">Efectivo + Mercado Pago</span>
+            </dt>
+            <dd className={`cifra text-3xl font-semibold tracking-tight sm:text-4xl ${h.total < 0 ? "text-acento" : ""}`}>{plata(h.total)}</dd>
           </div>
+          <Renglon Icono={CreditCard} rotulo={h.credito < 0 ? "Crédito a favor" : "Crédito que debés"}
+            detalle={h.credito < 0 ? "Pagaste de más" : h.cuotas > 0 ? "Tarjeta y cuotas que faltan pagar. No está restado del total" : "Lo que falta pagar. No está restado del total"}
+            valor={Math.abs(h.credito)} deuda={h.credito > 0} />
+          {h.credito > 0 && (
+            <div className="flex items-center justify-between gap-4 border-t border-linea pt-3 text-sm">
+              <dt className="text-tenue">{neto >= 0 ? "Te quedaría si pagás todo el crédito" : "Te faltaría para pagar todo el crédito"}</dt>
+              <dd className={`cifra font-semibold ${neto < 0 ? "text-acento" : ""}`}>{plata(Math.abs(neto))}</dd>
+            </div>
+          )}
         </dl>
-        {h.credito > 0 && (
-          <p className="mt-4 text-sm text-tenue">
-            {neto >= 0 ? <>Si pagaras hoy todo el crédito, te quedarían <span className="cifra text-tinta">{plata(neto)}</span>.</>
-              : <>Para pagar hoy todo el crédito te faltarían <span className="cifra text-acento">{plata(-neto)}</span>.</>}
-          </p>
-        )}
       </section>
 
       {h.sinMedio.length > 0 && (
@@ -156,11 +154,17 @@ function MesesDePlanilla({ meses }: { meses: MesDePlanilla[] }) {
   );
 }
 
-function Dato({ Icono, rotulo, valor }: { Icono: typeof Banknote; rotulo: string; valor: number }) {
+function Renglon({ Icono, rotulo, detalle, valor, deuda = false }: { Icono: typeof Banknote; rotulo: string; detalle: string; valor: number; deuda?: boolean }) {
   return (
-    <div className="rounded-xl bg-superficie-2 px-4 py-3">
-      <dt className="flex items-center gap-2 text-xs text-tenue"><Icono className="size-3.5 text-compartido" />{rotulo}</dt>
-      <dd className={`cifra mt-1 text-lg font-semibold ${valor < 0 ? "text-acento" : ""}`}>{plata(valor)}</dd>
+    <div className="flex items-center justify-between gap-4 py-3">
+      <dt className="flex min-w-0 items-center gap-3">
+        <span className={`grid size-9 shrink-0 place-items-center rounded-full bg-superficie-2 ${deuda ? "text-acento" : "text-compartido"}`}><Icono className="size-[18px]" /></span>
+        <span className="min-w-0">
+          <span className="block font-medium">{rotulo}</span>
+          <span className="block text-xs text-tenue">{detalle}</span>
+        </span>
+      </dt>
+      <dd className={`cifra shrink-0 text-lg font-semibold ${deuda || valor < 0 ? "text-acento" : ""}`}>{plata(valor)}</dd>
     </div>
   );
 }
