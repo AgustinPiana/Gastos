@@ -16,7 +16,11 @@ export interface FilaAnalisis {
   parteMia: number;
   /** Si es una cuota de tarjeta, en cuántas se compró. */
   cuotaTotal?: number | null;
+  /** Grupo elegido en Reglas para su categoría; si falta, el que trae la app. */
+  grupo?: Grupo;
 }
+
+export const grupoDeFila = (f: FilaAnalisis): Grupo => f.grupo ?? grupoDe(f.categoria ?? SIN_CATEGORIA);
 
 export const FUENTES_ESPERADAS: Fuente[] = ["mercadopago", "santander", "macro"];
 const ES_GASTO: TipoMovimiento[] = ["gasto", "reintegro", "impuesto"];
@@ -114,7 +118,7 @@ export function resumirMeses(filas: FilaAnalisis[], esperadas: Fuente[]): Mes[] 
     const compartidas = gastos.filter((f) => f.destino === "compartido");
     const compartidoMio = compartidas.reduce((s, f) => s + mio(f), 0);
     const porGrupo = cero();
-    for (const f of gastos) porGrupo[grupoDe(f.categoria ?? SIN_CATEGORIA)] += mio(f);
+    for (const f of gastos) porGrupo[grupoDeFila(f)] += mio(f);
     const fuentes = new Set(del.map((f) => f.fuente));
     return {
       periodo,
@@ -155,7 +159,7 @@ function detectarRecurrentes(filas: FilaAnalisis[], periodo: string): Recurrente
     const media = montos.reduce((s, x) => s + x, 0) / montos.length;
     const desvio = Math.sqrt(montos.reduce((s, x) => s + (x - media) ** 2, 0) / montos.length);
     // montos parecidos mes a mes (variación de hasta 25 %) o categoría que ya es fija
-    const fija = ["fijos"].includes(grupoDe(lista[0].categoria ?? SIN_CATEGORIA));
+    const fija = ["fijos"].includes(grupoDeFila(lista[0]));
     if (desvio / media > 0.25 && !fija) continue;
     const ultimo = lista.reduce((a, b) => (a.fecha > b.fecha ? a : b));
     res.push({ comercio, descripcion: nombreVisible(ultimo.comercio), categoria: ultimo.categoria, mensual: media, meses: porMes.size, ultimo: ultimo.fecha });
@@ -247,7 +251,7 @@ export function armarDashboard(filas: FilaAnalisis[], periodoPedido?: string, es
   const porCategoria = new Map<string, CategoriaMes>();
   for (const f of filasMes) {
     const cat = f.categoria ?? SIN_CATEGORIA;
-    const c = porCategoria.get(cat) ?? { categoria: cat, grupo: grupoDe(cat), personal: 0, compartidoMio: 0, total: 0, promedio: null };
+    const c = porCategoria.get(cat) ?? { categoria: cat, grupo: grupoDeFila(f), personal: 0, compartidoMio: 0, total: 0, promedio: null };
     if (f.destino === "compartido") c.compartidoMio += mio(f);
     else c.personal += f.montoArs;
     c.total += mio(f);

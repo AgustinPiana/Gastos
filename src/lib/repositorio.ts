@@ -3,7 +3,9 @@ import { db } from "./db";
 import { asentarCuotas } from "./db/cuotas";
 import { hoyAR } from "./manual";
 import { sumarMeses, type FilaCuota, type UltimoResumen } from "./cuotas";
+import { grupoDe } from "./categorias";
 import { SQL_LE_DEBEN } from "./deudas";
+import { gruposDeCategorias } from "./grupos";
 import type { Destino, Regla } from "./reglas";
 import { normalizarComercio } from "./formato";
 import type { Medio } from "./medios";
@@ -140,7 +142,7 @@ export async function totalesPorMes(): Promise<TotalMes[]> {
  */
 export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("./analisis").FilaAnalisis[]> {
   const b = await db();
-  return b.query(`
+  const filas = await b.query<import("./analisis").FilaAnalisis>(`
     SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, periodo, fuente, tipo, descripcion,
       coalesce(lower(nota), comercio) AS comercio,
       (coalesce(monto_ars, 0) - ${SQL_LE_DEBEN})::float8 AS "montoArs", destino, categoria,
@@ -153,6 +155,8 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
       AND fuente <> 'planilla' -- la planilla vieja solo tiene lo compartido: entra en el saldo, no en el dashboard
       AND ${SIN_REPETIR_PLANILLA}
     ORDER BY fecha`, [rol]);
+  const grupos = await gruposDeCategorias();
+  return filas.map((f) => ({ ...f, grupo: grupoDe(f.categoria, grupos) }));
 }
 
 type DatosCuotas = { filas: FilaCuota[]; ultimos: UltimoResumen[] };

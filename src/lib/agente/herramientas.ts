@@ -1,5 +1,5 @@
-import { mio, nombreVisible, type FilaAnalisis } from "../analisis";
-import { GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA } from "../categorias";
+import { grupoDeFila, mio, nombreVisible, type FilaAnalisis } from "../analisis";
+import { GRUPOS, LISTA_CATEGORIAS, SIN_CATEGORIA } from "../categorias";
 
 /**
  * Herramientas del agente. Las cuentas las hace la app, no el modelo: el modelo elige qué pedir
@@ -99,7 +99,7 @@ export async function ejecutar(nombre: string, args: Record<string, unknown>, ct
         const del = gastos.filter((f) => f.periodo === mes);
         const porGrupo: Record<string, number> = {};
         for (const f of del) {
-          const g = GRUPOS[grupoDe(f.categoria)];
+          const g = GRUPOS[grupoDeFila(f)];
           porGrupo[g] = redondo((porGrupo[g] ?? 0) + mio(f));
         }
         return {

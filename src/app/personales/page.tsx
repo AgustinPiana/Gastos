@@ -7,6 +7,7 @@ import { Filtros } from "@/components/filtros";
 import { Encabezado, plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
 import { categoriasPara, GRUPOS, grupoDe, LISTA_CATEGORIAS, SIN_CATEGORIA, type Grupo } from "@/lib/categorias";
+import { gruposDeCategorias } from "@/lib/grupos";
 import { hoyAR } from "@/lib/manual";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { deudasDeGastos } from "@/lib/deudas";
@@ -56,9 +57,10 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
   const puedeDeber = (f: (typeof filas)[number]) => conDeudas && f.destino !== "compartido" && f.tipo === "gasto";
   const deudas = conDeudas ? await deudasDeGastos(rol, filas.filter(puedeDeber).map((f) => f.id)) : [];
 
+  const grupos = await gruposDeCategorias();
   const total = filas.reduce((t, f) => t + f.monto, 0);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
-  for (const f of filas) porGrupo[grupoDe(f.categoria ?? SIN_CATEGORIA)] += f.monto;
+  for (const f of filas) porGrupo[grupoDe(f.categoria, grupos)] += f.monto;
   const url = (p: string, c = conCompartidos) => {
     const q = new URLSearchParams({ mes: p });
     if (c) q.set("compartidos", "1");
@@ -141,7 +143,7 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
             <tbody>
               <FilasQueQuedan clave={`${texto}|${categoria}|${tipo}|${periodo}|${conCompartidos}|${sacados}`} filas={filas.map((f) => ({ id: f.id, nodo: (
                 <FilaGasto
-                  rol={rol}
+                  rol={rol} grupos={grupos}
                   key={`${f.id}|${f.categoria}|${f.leDeben}`}
                   f={{
                     id: f.id, fecha: f.fecha,

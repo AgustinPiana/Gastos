@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import type { Rol } from "@/lib/acceso";
 import { FechaEditable } from "@/components/fecha-editable";
 import { NombreEditable } from "@/components/nombre-editable";
-import { categoriasPara, GRUPOS, grupoDe, type Grupo } from "@/lib/categorias";
+import { categoriasPara, GRUPOS, grupoDe, type Grupo, type GruposDeCategorias } from "@/lib/categorias";
 import { borrar, cambiarCategoria, contarGasto } from "../cargar/acciones";
 import { EditorDeudas, ResumenDeudas, type DeudaFila } from "./me-deben";
 
@@ -41,13 +41,13 @@ export const COLOR_GRUPO: Record<Grupo, string> = {
 
 const plata = (n: number) => new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }).format(n);
 
-export function FilaGasto({ f, rol }: { f: FilaPersonal; rol: Rol }) {
+export function FilaGasto({ f, rol, grupos }: { f: FilaPersonal; rol: Rol; grupos: GruposDeCategorias }) {
   const [categoria, setCategoria] = useState(f.categoria);
   const [pendiente, empezar] = useTransition();
   const [quitada, setQuitada] = useState(false);
   const [deudasAbiertas, setDeudasAbiertas] = useState(false);
   if (quitada) return null;
-  const grupo = grupoDe(categoria);
+  const grupo = grupoDe(categoria, grupos);
 
   const selector = f.editable ? (
     <select

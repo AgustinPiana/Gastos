@@ -113,6 +113,8 @@ export const ESQUEMA = [
   `ALTER TABLE cuotas_cargadas ADD COLUMN IF NOT EXISTS categoria text`,
   // 2026-12: las que vinieron de la planilla propia, para poder reemplazarlas al volver a subirla
   `ALTER TABLE cuotas_cargadas ADD COLUMN IF NOT EXISTS origen text`,
+  // 2026-12: categorías que se pasaron a otro grupo desde Reglas
+  `CREATE TABLE IF NOT EXISTS grupos_de_categoria (categoria text PRIMARY KEY, grupo text NOT NULL)`,
 ];
 
 /**

@@ -126,7 +126,10 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 
         {/* Grupos */}
         <section className="panel min-w-0">
-          <h2 className="titulo-panel">En qué se fue</h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">En qué se fue</h2>
+            <Link href="/reglas#grupos" className="text-xs font-medium text-marca hover:underline">Cambiar grupos</Link>
+          </div>
           <ul className="space-y-4">
             {grupos.filter((g) => (g !== "otros" && g !== "sin") || d.grupos[g].actual > 0).map((g) => (
               <li key={g}>

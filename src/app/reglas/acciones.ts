@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirAcceso } from "@/lib/acceso";
 import { esCategoria } from "@/lib/categorias";
+import { cambiarGrupo } from "@/lib/grupos";
 import { normalizarComercio } from "@/lib/formato";
 import { actualizarRegla, aplicarReglaAGuardados, guardarReglas, quitarRegla, type ReglaNueva } from "@/lib/repositorio";
 
@@ -26,6 +27,13 @@ const revalidar = (aplicada: boolean) => {
     revalidatePath("/compartido");
   }
 };
+
+/** Pasa una categoría a otro grupo. Vale para los dos y para todo lo ya cargado. */
+export async function moverCategoria(categoria: string, grupo: string): Promise<void> {
+  await exigirAcceso();
+  if (!(await cambiarGrupo(categoria, grupo))) throw new Error("Categoría o grupo inválido.");
+  for (const r of ["/reglas", "/", "/personales"]) revalidatePath(r);
+}
 
 export interface ResultadoRegla {
   aplicadaA: number;

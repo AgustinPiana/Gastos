@@ -67,6 +67,13 @@ export function categoriasPara(rol: "yo" | "pareja", actual?: string | null): Ca
 
 export const esCategoria = (c: string): c is Categoria => c in CATEGORIAS;
 
-export const grupoDe = (c: string | null | undefined): Grupo => (c && esCategoria(c) ? CATEGORIAS[c] : "sin");
+/** A dónde se puede mandar una categoría desde Reglas ("sin" es solo para lo no clasificado). */
+export const GRUPOS_ELEGIBLES: Grupo[] = ["fijos", "esenciales", "gustos", "impuestos", "otros"];
+
+/** El grupo de cada categoría, con los cambios hechos en Reglas (ver grupos.ts). */
+export type GruposDeCategorias = Record<Categoria, Grupo>;
+
+/** Sin `grupos`, el que trae la app. Para mostrar o sumar, pasar siempre los elegidos. */
+export const grupoDe = (c: string | null | undefined, grupos: GruposDeCategorias = CATEGORIAS): Grupo => (c && esCategoria(c) ? grupos[c] : "sin");
 
 export const sinCategoria = (c: string | null | undefined) => grupoDe(c) === "sin";
