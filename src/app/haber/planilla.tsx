@@ -34,7 +34,7 @@ export function TraerPlanilla({ yaHay }: { yaHay: boolean }) {
         <FileSpreadsheet className="size-4 text-marca" />{yaHay ? "Volver a subir mi planilla" : "Traer mi planilla debe / haber"}
       </summary>
       <p className="mt-2 mb-4 text-xs leading-relaxed text-tenue">
-        El Excel con día, mes, categoría, descripción, ingreso, egreso y estado. Todo entra como tuyo, también lo de la casa: la cuenta de Compartidos no cambia.
+        El Excel con día, mes, categoría, descripción, ingreso, egreso y estado. Lo de «Casa» no aparece en tus personales, porque ya está en Compartidos: solo cuenta en la tabla de tu debe y haber.
         {yaHay && " Reemplaza lo que trajiste antes, con las categorías que hayas corregido."}
       </p>
       <input type="file" accept=".xlsx" aria-label="Planilla" disabled={trabajando}

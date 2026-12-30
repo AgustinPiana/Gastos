@@ -62,7 +62,7 @@ export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{nombre}</span>
         {devolucion ? (
-          <span className="block text-xs text-compartido">Devolución de {saldaA.join(", ")} · no suma</span>
+          <span className="block text-xs text-compartido">Devolución{saldaA.length > 0 && ` de ${saldaA.join(", ")}`} · no suma</span>
         ) : (
           <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-tenue">
             {medio} ·

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Encabezado, nombreMes, plata } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
+import { apodoDelOtro } from "@/lib/config";
 import { diaYFecha } from "@/lib/fechas";
 import { cuotasDelHaber, haberDe, type Flujo } from "@/lib/haber";
 import { hoyAR } from "@/lib/manual";
@@ -41,7 +42,7 @@ async function Contenido() {
   const [h, cuotas, meses] = await Promise.all([haberDe(rol), cuotasDelHaber(rol), mesesDePlanillaPropia(rol)]);
   const planilla = (
     <>
-      {meses.length > 0 && <MesesDePlanilla meses={meses} />}
+      {meses.length > 0 && <MesesDePlanilla meses={meses} otro={apodoDelOtro(rol)} />}
       <TraerPlanilla yaHay={meses.length > 0} />
     </>
   );
@@ -122,7 +123,7 @@ async function Contenido() {
 }
 
 /** El debe y haber que trajo de su planilla, mes a mes. */
-function MesesDePlanilla({ meses }: { meses: MesDePlanilla[] }) {
+function MesesDePlanilla({ meses, otro }: { meses: MesDePlanilla[]; otro: string }) {
   const suma = (k: "entro" | "salio") => meses.reduce((s, m) => s + m[k], 0);
   return (
     <section className="panel">
@@ -149,7 +150,7 @@ function MesesDePlanilla({ meses }: { meses: MesDePlanilla[] }) {
           </tr>
         </tfoot>
       </table>
-      <p className="mt-3 text-xs leading-relaxed text-tenue">Lo que guardaste en reservas y dólares cuenta como salida, igual que en tu planilla. Es historia: no cambia lo que tenés hoy.</p>
+      <p className="mt-3 text-xs leading-relaxed text-tenue">«Entró» incluye lo que te transfirió {otro} y «Salió», entero lo de la casa que pagaste vos. Lo que guardaste en reservas y dólares cuenta como salida, igual que en tu planilla. Es historia: no cambia lo que tenés hoy.</p>
     </section>
   );
 }

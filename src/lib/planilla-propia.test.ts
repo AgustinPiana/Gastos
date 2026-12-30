@@ -61,6 +61,25 @@ describe("planilla debe / haber", () => {
     expect(p.pendientes).toEqual([{ nombre: "Curso", monto: 50, proxima: 2, total: 3, periodo: "2026-12", compartida: false, categoria: "Personal", veces: 2 }]);
   });
 
+  it("lo que le transfirió el otro no es ingreso, pero sí mueve el saldo de la planilla", async () => {
+    const extra: F[] = [[1, 12, null, "Transferencia Agus", 700, null], [1, 12, null, "prestó agus", 50, null], [1, 12, null, "transferencia augusto", 5, null]];
+    const p = leerPlanillaPropia(ejemplo(extra), "pareja", 2026);
+    expect(p.movimientos.slice(-3).map((m) => [m.tipo, m.categoria])).toEqual([["ingreso", "Devolución"], ["ingreso", "Devolución"], ["ingreso", "Otros ingresos"]]);
+    expect(p.saldo).toBe(leerPlanillaPropia(ejemplo(), "pareja", 2026).saldo + 755);
+    // la corrección de lo ya cargado marca lo mismo que la lectura
+    const { MIGRACIONES } = await import("./db/esquema");
+    const { db } = await import("./db");
+    const repo = await import("./repositorio");
+    await repo.reemplazarPlanillaPropia("pareja", p.movimientos.map((m) => (m.tipo === "ingreso" ? { ...m, categoria: "Otros ingresos" } : m)), []);
+    const b = await db();
+    for (const s of MIGRACIONES.at(-1)!.sentencias) await b.query(s);
+    const marcados = await b.query<{ descripcion: string }>(`SELECT descripcion FROM movimientos WHERE categoria = 'Devolución' ORDER BY id`);
+    expect(marcados.map((m) => m.descripcion)).toEqual(["Transferencia Agus", "prestó agus"]);
+    const ingresos = -(await repo.movimientosParaAnalisis("pareja")).filter((f) => f.periodo === "2026-12" && f.tipo === "ingreso" && f.categoria !== "Devolución").reduce((s, f) => s + f.montoArs, 0);
+    expect(ingresos).toBe(5);
+    await repo.reemplazarPlanillaPropia("pareja", [], []);
+  });
+
   it("avisa si algo no se entiende", () => {
     expect(() => leerPlanillaPropia(xlsx([["hola"]]), "pareja", 2026)).toThrow("No encontré la fila");
     expect(() => leerPlanillaPropia(ejemplo([[1, 12, "Casa", "x", null, "mil"]]), "pareja", 2026)).toThrow("Fila 16");
@@ -82,8 +101,17 @@ describe("planilla debe / haber", () => {
     await repo.reemplazarPlanillaPropia("pareja", p.movimientos, p.pendientes);
     await repo.borrarMovimiento("pareja", "pp:pareja:16");
     expect(await repo.reemplazarPlanillaPropia("pareja", p.movimientos, p.pendientes)).toBe(p.movimientos.length);
-    // Compartidos y el titular, igual; ella ve su planilla sin sumar otra vez lo compartido
-    expect([await saldo(), await gasto("yo"), await gasto("pareja")]).toEqual([-500, 500, 130]);
+    // Compartidos y el titular, igual; ella ve lo suyo (130) más su mitad de lo compartido (500)
+    expect([await saldo(), await gasto("yo"), await gasto("pareja")]).toEqual([-500, 500, 630]);
+    // lo de "Casa" ya está en Compartidos: no aparece como personal en ningún lado
+    expect(await repo.gastosPersonales("pareja", "2026-10", true)).toEqual([]);
+    expect(await repo.periodosDe("pareja", "personal")).toEqual(["2026-12", "2026-11"]);
+    expect((await repo.listarMovimientos({}, "pareja")).filter((m) => m.categoria === "Casa")).toEqual([]);
+    // la planilla vieja manda hasta su última fecha: lo de la app anterior no se suma otra vez
+    const vieja = { ...gastoManual("yo", { fecha: "2026-11-20", descripcion: "Expensas", monto: 400, categoria: "Expensas", compartido: true, pagoYo: true, reparto: "mitad" as const }), id: "planilla:2026:1", fuente: "planilla" as const };
+    await repo.guardarMovimientos([vieja]);
+    expect([await gasto("yo"), await gasto("pareja")]).toEqual([500, 130 + 200]);
+    await repo.borrarMovimiento("yo", "planilla:2026:1");
     expect((await repo.listarMovimientos({}, "yo")).length).toBe(1);
     expect(await repo.aplicarReglaAGuardados({ patron: "carniceria", coincidencia: "contiene", fuente: null, destino: "compartido", categoria: "Alimentos", origen: "aprendida" })).toBe(0);
     // el Haber de hoy no cambia; lo pendiente queda como deuda, una sola vez

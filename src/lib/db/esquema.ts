@@ -167,4 +167,12 @@ export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
     nombre: "2026-12-haber-desde-ya",
     sentencias: [`UPDATE haber_inicial SET desde = '2026-12-30' WHERE desde = '2027-01-01'`],
   },
+  {
+    // lo que el titular le transfirió, en la planilla ya cargada (misma regla que DEL_OTRO en planilla-propia.ts)
+    nombre: "2026-12-transferencias-no-son-ingreso",
+    sentencias: [
+      `UPDATE movimientos SET categoria = 'Devolución'
+       WHERE fuente = 'planilla_propia' AND tipo = 'ingreso' AND descripcion ~* '^(transf|prest[oó]).*\\magus'`,
+    ],
+  },
 ];

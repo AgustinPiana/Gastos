@@ -107,11 +107,20 @@ export async function guardarMovimientos(todos: MovimientoConfirmado[]): Promise
 }
 
 /**
- * SQL ($1 = quien mira): en los meses que vienen de su planilla propia, lo compartido ya está ahí
- * adentro (lo de la casa que pagó, entero). Sumar además su parte sería contarlo dos veces.
+ * Lo de "Casa" de una planilla propia es lo compartido que pagó esa persona, y ya está en Compartidos:
+ * no es un gasto personal. Se guarda igual porque salió de su bolsillo (ver mesesDePlanillaPropia).
  */
-const SIN_REPETIR_PLANILLA = `NOT (destino = 'compartido' AND periodo IN (
-  SELECT p.periodo FROM movimientos p WHERE p.fuente = 'planilla_propia' AND p.de = $1))`;
+const SIN_CASA_DE_PLANILLA = `NOT (fuente = 'planilla_propia' AND coalesce(categoria, '') = 'Casa')`;
+
+/**
+ * SQL ($1 = quien mira). La planilla vieja solo tiene lo compartido, así que en general no entra en el
+ * dashboard: esos meses quedarían incompletos. Quien trajo su planilla propia sí los tiene completos, y
+ * ahí lo compartido se toma con la misma regla que el saldo: hasta el corte, la vieja; después, la app.
+ */
+const COMPARTIDO_UNA_VEZ = `(CASE
+  WHEN destino = 'compartido' AND periodo IN (SELECT p.periodo FROM movimientos p WHERE p.fuente = 'planilla_propia' AND p.de = $1)
+    THEN fuente = 'planilla' OR fecha > coalesce((SELECT max(v.fecha) FROM movimientos v WHERE v.fuente = 'planilla'), '-infinity'::date)
+  ELSE fuente <> 'planilla' END)`;
 
 export interface TotalMes {
   periodo: string;
@@ -152,8 +161,7 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
     WHERE periodo >= to_char(now() - interval '13 months', 'YYYY-MM')
       AND (de = $1 OR destino = 'compartido')
       AND tipo <> 'pago_pareja'
-      AND fuente <> 'planilla' -- la planilla vieja solo tiene lo compartido: entra en el saldo, no en el dashboard
-      AND ${SIN_REPETIR_PLANILLA}
+      AND ${COMPARTIDO_UNA_VEZ} AND ${SIN_CASA_DE_PLANILLA}
     ORDER BY fecha`, [rol]);
   const grupos = await gruposDeCategorias();
   return filas.map((f) => ({ ...f, grupo: grupoDe(f.categoria, grupos) }));
@@ -362,7 +370,7 @@ export interface MovimientoListado {
 export async function listarMovimientos(f: FiltroMovimientos, rol: Rol = "yo"): Promise<MovimientoListado[]> {
   const b = await db();
   const params: unknown[] = [rol];
-  const cond = ["fuente <> 'planilla'", "(de = $1 OR destino = 'compartido')"];
+  const cond = ["fuente <> 'planilla'", SIN_CASA_DE_PLANILLA, "(de = $1 OR destino = 'compartido')"];
   if (f.periodo) cond.push(`periodo = $${params.push(f.periodo)}`);
   if (f.texto) {
     const n = params.push(`%${f.texto}%`);
@@ -530,9 +538,9 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
       (coalesce(monto_ars, 0) * CASE WHEN destino = 'compartido'
         THEN (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0 ELSE 1 END - ${SQL_LE_DEBEN})::float8 AS monto,
       coalesce(monto_ars, 0)::float8 AS total, ${SQL_LE_DEBEN}::float8 AS "leDeben",
-      TRUE AS editable
+      (fuente <> 'planilla') AS editable
     FROM movimientos
-    WHERE periodo = $2 AND fuente <> 'planilla' AND ${SIN_REPETIR_PLANILLA}
+    WHERE periodo = $2 AND ${COMPARTIDO_UNA_VEZ} AND ${SIN_CASA_DE_PLANILLA}
       AND (CASE WHEN $4 THEN tipo = 'excluido' ELSE tipo IN ('gasto', 'reintegro', 'impuesto') END)
       AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR (($3 OR $4) AND destino = 'compartido'))
     ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos, sacados]);
@@ -542,7 +550,7 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
 export async function periodosDe(rol: Rol, alcance: "personal" | "compartido"): Promise<string[]> {
   const b = await db();
   const cond = alcance === "personal"
-    ? `de = $1 AND destino IS DISTINCT FROM 'compartido' AND fuente <> 'planilla' AND tipo IN ('gasto', 'reintegro', 'impuesto')`
+    ? `de = $1 AND destino IS DISTINCT FROM 'compartido' AND fuente <> 'planilla' AND ${SIN_CASA_DE_PLANILLA} AND tipo IN ('gasto', 'reintegro', 'impuesto')`
     : `(destino = 'compartido' OR tipo = 'pago_pareja') AND tipo <> 'excluido' AND $1 = $1`;
   const filas = await b.query<{ periodo: string }>(`SELECT DISTINCT periodo FROM movimientos WHERE ${cond} ORDER BY periodo DESC`, [rol]);
   return filas.map((f) => f.periodo);

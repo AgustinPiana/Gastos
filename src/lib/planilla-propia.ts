@@ -1,6 +1,7 @@
 import type { Rol } from "./acceso";
 import { esCategoria, SIN_CATEGORIA } from "./categorias";
 import { sumarMeses } from "./cuotas";
+import { DEVOLUCION } from "./ingresos";
 import { normalizarComercio, pesos, redondear } from "./formato";
 import type { CuotaCargada, MovimientoConfirmado } from "./repositorio";
 import type { TipoMovimiento } from "./tipos";
@@ -12,7 +13,8 @@ import { leerPrimeraHoja, type Celda } from "./xlsx";
  * - Lleva la cuenta de la plata: todo ingreso o egreso sin estado mueve el saldo.
  * - Con estado es una compra con crédito anotada para acordarse: "pagado" ya figura otra vez, con
  *   categoría, el día que la pagó (no se vuelve a contar); "pendiente" es lo que todavía debe.
- * - Todo entra como personal, también lo de la casa: la cuenta de Compartidos no se toca.
+ * - La cuenta de Compartidos no se toca. Lo de "Casa" ya está ahí: se guarda para que cierre el saldo
+ *   de la planilla, pero no aparece ni suma como gasto personal (SIN_CASA_DE_PLANILLA en repositorio.ts).
  */
 
 export const PREFIJO = "pp:";
@@ -37,6 +39,12 @@ export interface PlanillaPropia {
 }
 
 interface Fila { n: number; fecha: string; categoria: string | null; nombre: string; entra: number; sale: number; neto: number; estado: string }
+
+/**
+ * "Transferencia Agus", "prestó Agus": plata que le pasó el titular, por lo compartido. No es un ingreso.
+ * Tampoco un pago entre ellos (pago_pareja): la cuenta de Compartidos ya está al día y no se toca.
+ */
+const DEL_OTRO = /^(transf|presto).*\bagus/;
 
 const sinAcentos = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const CUOTA = /\(?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\s*\)?/;
@@ -130,6 +138,7 @@ function movimiento(f: Fila, rol: Rol, pase: boolean): MovimientoConfirmado {
   else if (hoja === "Ahorro" || /reserva|retiro ahorro/.test(nombre)) tipo = "ahorro";
   const categoria = tipo === "gasto" ? (hoja && esCategoria(hoja) ? hoja : SIN_CATEGORIA)
     : tipo !== "ingreso" ? null
+    : DEL_OTRO.test(nombre) ? DEVOLUCION
     : nombre.startsWith("rendimientos") ? "Rendimientos"
     : -monto >= 300_000 ? null // puede ser un sueldo: lo elige ella en Ingresos
     : "Otros ingresos";
