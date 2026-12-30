@@ -12,7 +12,7 @@ import { hoyAR } from "@/lib/manual";
 import { coincide, esIntermediario, nombreDeGasto } from "@/lib/nombres";
 import { deudasDeGastos } from "@/lib/deudas";
 import { sigueIngresos } from "@/lib/ingresos";
-import { gastosPersonales, periodosDe } from "@/lib/repositorio";
+import { gastosPersonales, periodosDe, puestoEnCompartidos } from "@/lib/repositorio";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 import { COLOR_GRUPO, FilaGasto } from "./fila";
 
@@ -59,6 +59,9 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
 
   const grupos = await gruposDeCategorias();
   const total = filas.reduce((t, f) => t + f.monto, 0);
+  // sin filtros se muestra lo que puso: lo personal y, enteros, los compartidos que pagó
+  const personal = filas.filter((f) => f.destino !== "compartido").reduce((t, f) => t + f.monto, 0);
+  const compartidos = await puestoEnCompartidos(rol, periodo);
   const porGrupo = Object.fromEntries(GRUPOS_ORDEN.map((g) => [g, 0])) as Record<Grupo, number>;
   for (const f of filas) porGrupo[grupoDe(f.categoria, grupos)] += f.monto;
   const url = (p: string, c = conCompartidos) => {
@@ -101,9 +104,31 @@ async function Tabla({ searchParams }: Pick<PageProps<"/personales">, "searchPar
       />
 
       <section className="panel">
-        <p className="text-sm text-tenue">{sacados ? "No cuenta en tus gastos" : filtrando ? "Gastaste en lo filtrado" : "Gastaste"}</p>
-        <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {filtrando ? (
+          <>
+            <p className="text-sm text-tenue">{sacados ? "No cuenta en tus gastos" : "Gastaste en lo filtrado"}</p>
+            <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(total)}</p>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-tenue">Pusiste en total</p>
+            <p className="cifra mt-1 text-4xl font-semibold tracking-tight">{plata(personal + compartidos.puso)}</p>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-superficie-2 px-4 py-3">
+                <dt className="flex items-center gap-2 text-xs text-tenue"><i className="size-2 rounded-full bg-serie-personal" />Gastos personales</dt>
+                <dd className="cifra mt-1 text-lg font-semibold">{plata(personal)}</dd>
+              </div>
+              <div className="relative rounded-xl bg-superficie-2 px-4 py-3 transition hover:bg-linea">
+                <dt className="flex items-center gap-2 text-xs text-tenue"><i className="size-2 rounded-full bg-serie-compartido" />Compartidos que pagaste vos</dt>
+                <dd className="cifra mt-1 text-lg font-semibold">{plata(compartidos.puso)}</dd>
+                <dd className="text-xs text-tenue">te tocaba poner {plata(compartidos.leTocaba)}</dd>
+                <Link href={`/compartido?mes=${periodo}&pago=yo`} aria-label="Ver los compartidos que pagaste" className="absolute inset-0 rounded-xl" />
+              </div>
+            </dl>
+            <h2 className="mt-6 text-sm font-semibold">{conCompartidos ? "En qué se fue lo tuyo y tu parte de lo compartido" : "En qué se fue lo personal"}</h2>
+          </>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GRUPOS_ORDEN.filter((g) => (g !== "otros" && g !== "sin") || porGrupo[g] > 0).map((g) => (
             <div key={g} className="rounded-xl bg-superficie-2 px-3 py-2.5">
               <span className={`chip ${COLOR_GRUPO[g]}`}>{GRUPOS[g]}</span>

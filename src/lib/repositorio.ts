@@ -546,6 +546,21 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
     ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos, sacados]);
 }
 
+/**
+ * De lo compartido de un mes: cuánto puso esta persona (los gastos que pagó, enteros) y cuánto le tocaba.
+ * Misma regla que el saldo y que Compartidos: hasta el corte vale la planilla vieja; después, la app.
+ */
+export async function puestoEnCompartidos(rol: Rol, periodo: string): Promise<{ puso: number; leTocaba: number }> {
+  const b = await db();
+  const [r] = await b.query<{ puso: number; leTocaba: number }>(`
+    SELECT coalesce(sum(monto_ars) FILTER (WHERE pagado_por = $1), 0)::float8 AS puso,
+      coalesce(sum(monto_ars * (CASE WHEN $1 = 'pareja' THEN 100 - parte_mia ELSE parte_mia END) / 100.0), 0)::float8 AS "leTocaba"
+    FROM movimientos
+    WHERE periodo = $2 AND destino = 'compartido' AND tipo NOT IN ('excluido', 'pago_pareja')
+      AND (fuente = 'planilla' OR fecha > coalesce((SELECT max(v.fecha) FROM movimientos v WHERE v.fuente = 'planilla'), '-infinity'::date))`, [rol, periodo]);
+  return r;
+}
+
 /** Meses con algo para mostrar a esta persona, del más nuevo al más viejo. */
 export async function periodosDe(rol: Rol, alcance: "personal" | "compartido"): Promise<string[]> {
   const b = await db();
