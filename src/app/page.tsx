@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { GraficoCategorias, GraficoMeses } from "@/components/graficos";
 import { ChipVariacion, plata } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
-import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis";
+import { armarDashboard, FUENTES_ESPERADAS, nombreVisible, type FilaAnalisis } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
 import { apodoDelOtro } from "@/lib/config";
 import { deudasPendientes } from "@/lib/deudas";
@@ -129,7 +129,10 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
             {conIngresos && teDeben > 0 && (
               <Dato color="bg-acento" rotulo="Te deben" valor={plata(teDeben)} extra={[...new Set(pendientes.map((x) => x.quien))].slice(0, 3).join(", ")} href="/ingresos" />
             )}
-            {d.mes.ahorro !== 0 && <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Ahorraste" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))} />}
+            {d.mes.ahorro !== 0 && (
+              <Dato color="bg-marca" rotulo={d.mes.ahorro >= 0 ? "Apartaste para ahorro" : "Sacaste de ahorros"} valor={plata(Math.abs(d.mes.ahorro))}
+                extra={detalleAhorro(filas.filter((f) => f.periodo === d.periodo && f.tipo === "ahorro"), d.mes.ahorro)} />
+            )}
           </dl>
         </section>
 
@@ -261,6 +264,14 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   );
 }
 
+/** De dónde sale lo apartado (o sacado): los dos movimientos más grandes para ese lado, y cuántos más hubo. */
+function detalleAhorro(movs: FilaAnalisis[], neto: number): string {
+  const nombres = [...new Set(movs.filter((f) => Math.sign(f.montoArs) === Math.sign(neto))
+    .sort((a, b) => Math.abs(b.montoArs) - Math.abs(a.montoArs)).map((f) => f.descripcion))];
+  const resto = nombres.length - 2;
+  return nombres.slice(0, 2).join(", ") + (resto > 0 ? ` y ${resto} más` : "");
+}
+
 /** Cuánto tiene y cuánto debe hoy (no depende del mes elegido). */
 function PanelHaber({ h }: { h: Haber | null }) {
   return (
@@ -369,7 +380,7 @@ function Dato({ color, rotulo, valor, extra, href }: { color: string; rotulo: st
     <>
       <dt className="flex items-center gap-2 text-xs text-tenue"><i className={`size-2 rounded-full ${color}`} />{rotulo}</dt>
       <dd className="cifra mt-1 text-lg font-semibold">{valor}</dd>
-      {extra && <dd className="truncate text-xs text-tenue">{extra}</dd>}
+      {extra && <dd className="line-clamp-2 text-xs text-tenue">{extra}</dd>}
     </>
   );
   return (
