@@ -1,7 +1,7 @@
 import type { Fuente } from "./tipos";
 import { mio, resumirMeses, type FilaAnalisis } from "./analisis";
 import { sumarMeses, type MesCuotas } from "./cuotas";
-import { DEVOLUCION } from "./ingresos";
+import { noSuma } from "./ingresos";
 
 /**
  * Proyección de los próximos meses, en pesos de hoy (sin inflación):
@@ -65,7 +65,7 @@ export function proyectar({ filas, esperadas, cuotas, montosCargados = [], ajust
   const gasto = ajustes.gasto ?? calculado;
 
   // ── lo que entra: el sueldo habitual más el promedio de lo demás que tenga categoría
-  const entra = filas.filter((f) => f.tipo === "ingreso" && f.periodo <= hoy && f.categoria && f.categoria !== DEVOLUCION);
+  const entra = filas.filter((f) => f.tipo === "ingreso" && f.periodo <= hoy && f.categoria && !noSuma(f.categoria));
   const porMes = new Map<string, number>();
   for (const f of entra.filter((x) => x.categoria === "Sueldo")) porMes.set(f.periodo, (porMes.get(f.periodo) ?? 0) - f.montoArs);
   const sueldos = [...porMes].filter(([p]) => p >= sumarMeses(hoy, -3)).sort(([a], [b]) => a.localeCompare(b)).slice(-3).map(([, m]) => m);

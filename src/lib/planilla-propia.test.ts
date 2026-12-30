@@ -62,21 +62,22 @@ describe("planilla debe / haber", () => {
   });
 
   it("lo que le transfirió el otro no es ingreso, pero sí mueve el saldo de la planilla", async () => {
-    const extra: F[] = [[1, 12, null, "Transferencia Agus", 700, null], [1, 12, null, "prestó agus", 50, null], [1, 12, null, "transferencia augusto", 5, null]];
+    const extra: F[] = [[1, 12, null, "Transferencia Agus", 700, null], [1, 12, null, "prestó agus", 50, null], [1, 12, null, "transferencia augusto", 5, null], [1, 12, null, "mercado crédito", 20, null]];
     const p = leerPlanillaPropia(ejemplo(extra), "pareja", 2026);
-    expect(p.movimientos.slice(-3).map((m) => [m.tipo, m.categoria])).toEqual([["ingreso", "Devolución"], ["ingreso", "Devolución"], ["ingreso", "Otros ingresos"]]);
-    expect(p.saldo).toBe(leerPlanillaPropia(ejemplo(), "pareja", 2026).saldo + 755);
+    expect(p.movimientos.slice(-4).map((m) => [m.tipo, m.categoria])).toEqual([["ingreso", "Devolución"], ["ingreso", "Devolución"], ["ingreso", "Otros ingresos"], ["ingreso", "Préstamo"]]);
+    expect(p.saldo).toBe(leerPlanillaPropia(ejemplo(), "pareja", 2026).saldo + 775);
     // la corrección de lo ya cargado marca lo mismo que la lectura
     const { MIGRACIONES } = await import("./db/esquema");
     const { db } = await import("./db");
     const repo = await import("./repositorio");
     await repo.reemplazarPlanillaPropia("pareja", p.movimientos.map((m) => (m.tipo === "ingreso" ? { ...m, categoria: "Otros ingresos" } : m)), []);
     const b = await db();
-    for (const s of MIGRACIONES.at(-1)!.sentencias) await b.query(s);
+    for (const s of MIGRACIONES.slice(-2).flatMap((m) => m.sentencias)) await b.query(s);
     const marcados = await b.query<{ descripcion: string }>(`SELECT descripcion FROM movimientos WHERE categoria = 'Devolución' ORDER BY id`);
     expect(marcados.map((m) => m.descripcion)).toEqual(["Transferencia Agus", "prestó agus"]);
-    const ingresos = -(await repo.movimientosParaAnalisis("pareja")).filter((f) => f.periodo === "2026-12" && f.tipo === "ingreso" && f.categoria !== "Devolución").reduce((s, f) => s + f.montoArs, 0);
-    expect(ingresos).toBe(5);
+    expect((await b.query(`SELECT 1 FROM movimientos WHERE categoria = 'Préstamo'`)).length).toBe(1);
+    const { resumirMeses } = await import("./analisis");
+    expect(resumirMeses(await repo.movimientosParaAnalisis("pareja"), []).find((m) => m.periodo === "2026-12")!.ingresos).toBe(5);
     await repo.reemplazarPlanillaPropia("pareja", [], []);
   });
 

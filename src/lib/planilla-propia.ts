@@ -1,7 +1,7 @@
 import type { Rol } from "./acceso";
 import { esCategoria, SIN_CATEGORIA } from "./categorias";
 import { sumarMeses } from "./cuotas";
-import { DEVOLUCION } from "./ingresos";
+import { DEVOLUCION, PRESTAMO } from "./ingresos";
 import { normalizarComercio, pesos, redondear } from "./formato";
 import type { CuotaCargada, MovimientoConfirmado } from "./repositorio";
 import type { TipoMovimiento } from "./tipos";
@@ -139,6 +139,7 @@ function movimiento(f: Fila, rol: Rol, pase: boolean): MovimientoConfirmado {
   const categoria = tipo === "gasto" ? (hoja && esCategoria(hoja) ? hoja : SIN_CATEGORIA)
     : tipo !== "ingreso" ? null
     : DEL_OTRO.test(nombre) ? DEVOLUCION
+    : nombre.startsWith("mercado credito") ? PRESTAMO
     : nombre.startsWith("rendimientos") ? "Rendimientos"
     : -monto >= 300_000 ? null // puede ser un sueldo: lo elige ella en Ingresos
     : "Otros ingresos";

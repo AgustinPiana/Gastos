@@ -2,7 +2,7 @@
 
 import { Check, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { CATEGORIAS_INGRESO, DEVOLUCION } from "@/lib/ingresos";
+import { CATEGORIAS_INGRESO, DEVOLUCION, noSuma } from "@/lib/ingresos";
 import { MEDIOS } from "@/lib/medios";
 import { borrar } from "../cargar/acciones";
 import { categoriaDeIngreso, meCobro } from "./acciones";
@@ -74,10 +74,11 @@ export function FilaIngreso({ id, fecha, nombre, medio, categoria, monto, saldaA
               {!cat && <option value="">Sin categoría</option>}
               {CATEGORIAS_INGRESO.map((c) => <option key={c}>{c}</option>)}
             </select>
+            {noSuma(cat) && <span className="text-compartido">· no suma</span>}
           </span>
         )}
       </span>
-      <span className={`cifra font-medium ${devolucion ? "text-tenue" : "text-compartido"}`}>+{plata(monto)}</span>
+      <span className={`cifra font-medium ${noSuma(cat) ? "text-tenue" : "text-compartido"}`}>+{plata(monto)}</span>
       {!devolucion ? (
         <button
           aria-label="Borrar" title="Borrar"

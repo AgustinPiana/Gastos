@@ -8,7 +8,12 @@ export const sigueIngresos = (rol: Rol) => rol === "yo" || rol === "pareja";
 /** Categoría de un ingreso que saldó una deuda: no suma como ingreso. No se elige a mano. */
 export const DEVOLUCION = "Devolución";
 
-export const CATEGORIAS_INGRESO = ["Sueldo", "Extras", "Ventas", "Regalos", "Rendimientos", "Otros ingresos"] as const;
+/** Plata que entra pero hay que devolver: tampoco suma como ingreso. Esta sí se elige a mano. */
+export const PRESTAMO = "Préstamo";
+/** ¿Es plata que entró sin ser un ingreso? */
+export const noSuma = (categoria: string | null | undefined) => categoria === DEVOLUCION || categoria === PRESTAMO;
+
+export const CATEGORIAS_INGRESO = ["Sueldo", "Extras", "Ventas", "Regalos", "Rendimientos", "Otros ingresos", "Préstamo"] as const;
 export type CategoriaIngreso = (typeof CATEGORIAS_INGRESO)[number];
 export const esCategoriaIngreso = (c: string): c is CategoriaIngreso => (CATEGORIAS_INGRESO as readonly string[]).includes(c);
 

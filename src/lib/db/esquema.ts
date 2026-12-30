@@ -175,4 +175,12 @@ export const MIGRACIONES: { nombre: string; sentencias: string[] }[] = [
        WHERE fuente = 'planilla_propia' AND tipo = 'ingreso' AND descripcion ~* '^(transf|prest[oó]).*\\magus'`,
     ],
   },
+  {
+    // la plata que prestó Mercado Crédito no es un ingreso (misma regla que en planilla-propia.ts)
+    nombre: "2026-12-prestamo-no-es-ingreso",
+    sentencias: [
+      `UPDATE movimientos SET categoria = 'Préstamo'
+       WHERE fuente = 'planilla_propia' AND tipo = 'ingreso' AND descripcion ~* '^mercado cr[eé]dito'`,
+    ],
+  },
 ];

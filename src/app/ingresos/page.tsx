@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Encabezado, nombreMes, plata, SelectorMes } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
 import { deudasCobradasEn, deudasPendientes, ingresosDelMes, periodosDeIngresos, sugerirCobros } from "@/lib/deudas";
-import { DEVOLUCION, sigueIngresos } from "@/lib/ingresos";
+import { noSuma, sigueIngresos } from "@/lib/ingresos";
 import { hoyAR } from "@/lib/manual";
 import { sigueHaber } from "@/lib/medios";
 import { NOMBRES_FUENTE, type Fuente } from "@/lib/tipos";
@@ -43,7 +43,7 @@ async function Contenido({ searchParams }: Pick<PageProps<"/ingresos">, "searchP
   const sugerencias = await sugerirCobros(rol, pendientes);
 
   const teDeben = pendientes.reduce((s, d) => s + d.monto, 0);
-  const entro = ingresos.filter((i) => i.categoria !== DEVOLUCION).reduce((s, i) => s + i.monto, 0);
+  const entro = ingresos.filter((i) => !noSuma(i.categoria)).reduce((s, i) => s + i.monto, 0);
   const devuelto = cobradas.reduce((s, d) => s + d.monto, 0);
 
   return (
