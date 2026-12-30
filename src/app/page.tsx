@@ -8,6 +8,7 @@ import { ChipVariacion, plata } from "@/components/ui";
 import { exigirAcceso } from "@/lib/acceso";
 import { armarDashboard, FUENTES_ESPERADAS, nombreVisible } from "@/lib/analisis";
 import { GRUPOS, type Grupo } from "@/lib/categorias";
+import { apodoDelOtro } from "@/lib/config";
 import { deudasPendientes } from "@/lib/deudas";
 import { haberDe, type Haber } from "@/lib/haber";
 import { sigueHaber } from "@/lib/medios";
@@ -15,7 +16,8 @@ import { sigueIngresos } from "@/lib/ingresos";
 import { loQueViene } from "@/lib/a-futuro";
 import type { ProximasCuotas } from "@/lib/cuotas";
 import type { Proyeccion } from "@/lib/proyeccion";
-import { contarSinCategoria, movimientosParaAnalisis } from "@/lib/repositorio";
+import { contarSinCategoria, filasDeSaldo, movimientosParaAnalisis } from "@/lib/repositorio";
+import { calcularSaldo } from "@/lib/saldo";
 import { NOMBRES_FUENTE } from "@/lib/tipos";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -46,8 +48,9 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const rol = await exigirAcceso();
   const titular = rol === "yo";
   const conIngresos = sigueIngresos(rol);
-  const [filas, sinCategoria, pendientes, haber] = await Promise.all([
+  const [filas, sinCategoria, pendientes, haber, saldo] = await Promise.all([
     movimientosParaAnalisis(rol), contarSinCategoria(rol), conIngresos ? deudasPendientes(rol) : [], sigueHaber(rol) ? haberDe(rol) : undefined,
+    sigueHaber(rol) ? filasDeSaldo().then(calcularSaldo) : undefined,
   ]);
   const teDeben = pendientes.reduce((s, x) => s + x.monto, 0);
   const { cuotas, proyeccion } = await loQueViene(rol, filas);
@@ -102,7 +105,13 @@ async function Tablero({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         </div>
       )}
 
-      {haber !== undefined && <PanelHaber h={haber} />}
+      {haber !== undefined && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <PanelHaber h={haber} />
+          {/* el saldo se guarda desde el titular: se da vuelta para la pareja */}
+          {saldo && <PanelCuenta otro={apodoDelOtro(rol)} ars={titular ? saldo.ars : -saldo.ars} usd={titular ? saldo.usd : -saldo.usd} />}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Número principal */}
@@ -277,6 +286,27 @@ function PanelHaber({ h }: { h: Haber | null }) {
           <ChevronRight className="size-5 text-tenue" />
         </>
       )}
+    </Link>
+  );
+}
+
+/** La cuenta entre los dos, contada desde quien mira: positivo, le deben. */
+function PanelCuenta({ otro, ars, usd }: { otro: string; ars: number; usd: number }) {
+  // se redondea el valor absoluto, igual que en Compartidos: los dos ven la misma cifra
+  const pesos = Math.sign(ars) * Math.round(Math.abs(ars));
+  const dolares = (Math.sign(usd) * Math.round(Math.abs(usd) * 100)) / 100;
+  const frase = (n: number) => (n > 0 ? `${otro} te debe` : `Le debés a ${otro}`);
+  const color = (n: number) => (n > 0 ? "text-compartido" : "text-acento");
+  return (
+    <Link href="/compartido" className="panel flex flex-wrap items-center justify-between gap-x-8 gap-y-3 transition hover:bg-superficie-2">
+      <span>
+        <span className="block text-sm text-tenue">{pesos !== 0 ? frase(pesos) : dolares !== 0 ? frase(dolares) : `Cuenta con ${otro}`}</span>
+        {pesos !== 0 && <span className={`cifra block text-2xl font-semibold ${color(pesos)}`}>{plata(Math.abs(pesos))}</span>}
+        {pesos !== 0 && dolares !== 0 && <span className="mt-1 block text-sm text-tenue">y {frase(dolares).replace(/^L/, "l")}</span>}
+        {dolares !== 0 && <span className={`cifra block font-semibold ${pesos === 0 ? "text-2xl" : ""} ${color(dolares)}`}>{plata(Math.abs(dolares), "USD")}</span>}
+        {pesos === 0 && dolares === 0 && <span className="block text-2xl font-semibold">Están a mano</span>}
+      </span>
+      <span className="flex items-center gap-1 text-xs font-medium text-marca">Ver Compartidos<ChevronRight className="size-4" /></span>
     </Link>
   );
 }
