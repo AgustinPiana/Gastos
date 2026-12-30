@@ -94,7 +94,7 @@ export interface Confirmacion {
 export async function confirmarImportacion(enviados: MovimientoConfirmado[], reglas: ReglaNueva[]): Promise<Confirmacion> {
   const rol = await exigirAcceso();
   for (const m of enviados) {
-    if (!esDeResumenDe(rol, m.id) || m.fuente === "manual" || m.fuente === "planilla") throw new Error(`Movimiento ajeno: ${m.id}`);
+    if (!esDeResumenDe(rol, m.id) || m.fuente === "manual" || m.fuente === "planilla" || m.fuente === "planilla_propia") throw new Error(`Movimiento ajeno: ${m.id}`);
     if (m.destino && m.destino !== "personal" && m.destino !== "compartido") throw new Error(`Destino inválido en ${m.id}`);
     if (m.categoria && !esCategoria(m.categoria)) throw new Error(`Categoría inválida en ${m.id}`);
     if (!(m.parteMia >= 0 && m.parteMia <= 100)) throw new Error(`Parte inválida en ${m.id}`);

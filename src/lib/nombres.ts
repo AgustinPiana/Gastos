@@ -10,7 +10,7 @@ export const esIntermediario = (descripcion: string) => /\b(ebanx|dlocal|dlo\*|p
 /** Cómo se muestra un gasto: el nombre que le pusieron, o lo que dice el resumen. */
 export function nombreDeGasto(f: { fuente: Fuente; descripcion: string; comercio?: string; nota?: string | null }): string {
   if (f.nota) return f.nota;
-  if (f.fuente === "manual" || f.fuente === "planilla" || !f.comercio) return f.descripcion;
+  if (f.fuente === "manual" || f.fuente === "planilla" || f.fuente === "planilla_propia" || !f.comercio) return f.descripcion;
   return nombreVisible(f.comercio) || f.descripcion;
 }
 

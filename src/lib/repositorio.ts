@@ -104,6 +104,13 @@ export async function guardarMovimientos(todos: MovimientoConfirmado[]): Promise
   return { nuevos, repetidos: todos.length - nuevos };
 }
 
+/**
+ * SQL ($1 = quien mira): en los meses que vienen de su planilla propia, lo compartido ya está ahí
+ * adentro (lo de la casa que pagó, entero). Sumar además su parte sería contarlo dos veces.
+ */
+const SIN_REPETIR_PLANILLA = `NOT (destino = 'compartido' AND periodo IN (
+  SELECT p.periodo FROM movimientos p WHERE p.fuente = 'planilla_propia' AND p.de = $1))`;
+
 export interface TotalMes {
   periodo: string;
   personal: number;
@@ -144,6 +151,7 @@ export async function movimientosParaAnalisis(rol: Rol = "yo"): Promise<import("
       AND (de = $1 OR destino = 'compartido')
       AND tipo <> 'pago_pareja'
       AND fuente <> 'planilla' -- la planilla vieja solo tiene lo compartido: entra en el saldo, no en el dashboard
+      AND ${SIN_REPETIR_PLANILLA}
     ORDER BY fecha`, [rol]);
 }
 
@@ -202,11 +210,11 @@ export interface CuotaCargada {
   categoria?: string | null;
 }
 
-export async function guardarCuotaCargada(rol: Rol, c: CuotaCargada): Promise<void> {
+export async function guardarCuotaCargada(rol: Rol, c: CuotaCargada, origen: string | null = null): Promise<void> {
   const b = await db();
   await b.query(
-    `INSERT INTO cuotas_cargadas (de, nombre, monto, proxima, total, periodo, destino, parte_mia, categoria) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [rol, c.nombre, c.monto, c.proxima, c.total, c.periodo, c.compartida ? "compartido" : "personal", c.compartida ? 50 : 100, c.categoria ?? null],
+    `INSERT INTO cuotas_cargadas (de, nombre, monto, proxima, total, periodo, destino, parte_mia, categoria, origen) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [rol, c.nombre, c.monto, c.proxima, c.total, c.periodo, c.compartida ? "compartido" : "personal", c.compartida ? 50 : 100, c.categoria ?? null, origen],
   );
   await asentarCuotas(b, hoyAR()); // si la primera es de este mes, ya cuenta
 }
@@ -290,6 +298,31 @@ export async function reemplazarPlanilla(movs: MovimientoConfirmado[]): Promise<
   const b = await db();
   await b.query(`DELETE FROM movimientos WHERE fuente = 'planilla'`);
   return (await guardarMovimientos(movs)).nuevos;
+}
+
+/** Reemplaza lo que vino de su planilla propia: se puede volver a subir sin duplicar. */
+export async function reemplazarPlanillaPropia(rol: Rol, movs: MovimientoConfirmado[], pendientes: CuotaCargada[]): Promise<number> {
+  const b = await db();
+  await b.query(`DELETE FROM movimientos WHERE fuente = 'planilla_propia' AND de = $1`, [rol]);
+  // los ids son el número de fila: si la planilla cambió, lo borrado antes puede ser hoy otra cosa
+  await b.query(`DELETE FROM borrados WHERE id LIKE 'pp:' || $1 || ':%'`, [rol]);
+  await b.query(`DELETE FROM movimientos m USING cuotas_cargadas c WHERE c.de = $1 AND c.origen = 'planilla' AND m.id LIKE 'cuota:' || c.id || ':%'`, [rol]);
+  await b.query(`DELETE FROM cuotas_cargadas WHERE de = $1 AND origen = 'planilla'`, [rol]);
+  const { nuevos } = await guardarMovimientos(movs);
+  for (const p of pendientes) await guardarCuotaCargada(rol, p, "planilla");
+  return nuevos;
+}
+
+export interface MesDePlanilla { periodo: string; entro: number; salio: number; /** lo que quedaba al cerrar el mes */ saldo: number }
+
+/** El debe y haber de su planilla, mes a mes. Los pases entre sus cuentas mueven el saldo pero no son ingreso ni gasto. */
+export async function mesesDePlanillaPropia(rol: Rol): Promise<MesDePlanilla[]> {
+  const b = await db();
+  return b.query(`
+    SELECT periodo, coalesce(-sum(monto_ars) FILTER (WHERE monto_ars < 0 AND tipo <> 'transferencia_propia'), 0)::float8 AS entro,
+      coalesce(sum(monto_ars) FILTER (WHERE monto_ars > 0 AND tipo <> 'transferencia_propia'), 0)::float8 AS salio,
+      (-sum(sum(monto_ars)) OVER (ORDER BY periodo))::float8 AS saldo
+    FROM movimientos WHERE fuente = 'planilla_propia' AND de = $1 GROUP BY periodo ORDER BY periodo`, [rol]);
 }
 
 // ─── Movimientos: listar y corregir ─────────────────────────────────────────
@@ -429,7 +462,7 @@ export async function aplicarReglaAGuardados(r: ReglaNueva): Promise<number> {
   const cond = [
     r.coincidencia === "exacto" ? `comercio = $1` : `comercio LIKE '%' || $1 || '%'`,
     `tipo IN ('gasto', 'reintegro')`,
-    `fuente NOT IN ('planilla', 'manual')`,
+    `fuente NOT IN ('planilla', 'planilla_propia', 'manual')`,
   ];
   let sets = `categoria = coalesce($2, categoria)`;
   // el nombre de la regla no pisa uno puesto a mano
@@ -495,7 +528,7 @@ export async function gastosPersonales(rol: Rol, periodo: string, conCompartidos
       coalesce(monto_ars, 0)::float8 AS total, ${SQL_LE_DEBEN}::float8 AS "leDeben",
       TRUE AS editable
     FROM movimientos
-    WHERE periodo = $2 AND fuente <> 'planilla'
+    WHERE periodo = $2 AND fuente <> 'planilla' AND ${SIN_REPETIR_PLANILLA}
       AND (CASE WHEN $4 THEN tipo = 'excluido' ELSE tipo IN ('gasto', 'reintegro', 'impuesto') END)
       AND ((destino IS DISTINCT FROM 'compartido' AND de = $1) OR (($3 OR $4) AND destino = 'compartido'))
     ORDER BY fecha DESC, id`, [rol, periodo, conCompartidos, sacados]);
@@ -614,7 +647,7 @@ export async function yaCargadosAMano(rol: Rol, movs: { id: string; fecha: strin
   const b = await db();
   const manuales = await b.query<{ fecha: string; monto: number }>(
     `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, monto_ars::float8 AS monto FROM movimientos
-     WHERE fuente = 'manual' AND (tipo IN ('gasto', 'ingreso') OR (tipo = 'transferencia_propia' AND medio_a = 'credito'))
+     WHERE fuente IN ('manual', 'planilla_propia') AND (tipo IN ('gasto', 'ingreso') OR (tipo = 'transferencia_propia' AND medio_a = 'credito'))
        AND medio IS DISTINCT FROM 'efectivo' AND id NOT LIKE 'cuota:%' AND fecha >= $1::date - 10
        AND ((destino = 'compartido' AND pagado_por = $2) OR (destino IS DISTINCT FROM 'compartido' AND de = $2))`,
     [movs.reduce((m, x) => (x.fecha < m ? x.fecha : m), movs[0].fecha), rol],

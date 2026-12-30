@@ -111,6 +111,8 @@ export const ESQUEMA = [
   )`,
   // 2026-12: cada cuota cargada cuenta como gasto en su mes (ver db/cuotas.ts)
   `ALTER TABLE cuotas_cargadas ADD COLUMN IF NOT EXISTS categoria text`,
+  // 2026-12: las que vinieron de la planilla propia, para poder reemplazarlas al volver a subirla
+  `ALTER TABLE cuotas_cargadas ADD COLUMN IF NOT EXISTS origen text`,
 ];
 
 /**

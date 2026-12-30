@@ -104,7 +104,7 @@ export function FilaMovimiento({ m, apodo, rol }: { m: MovimientoListado; apodo:
         onChange={(e) => {
           const categoria = e.target.value;
           cambiar({ categoria });
-          setOferta(m.comercio && m.fuente !== "manual" && !sinCategoria(categoria) ? { categoria, estado: "preguntando" } : null);
+          setOferta(m.comercio && m.fuente !== "manual" && m.fuente !== "planilla_propia" && !sinCategoria(categoria) ? { categoria, estado: "preguntando" } : null);
         }}
         className={`sel ${sinCategoria(d.categoria) ? "rounded-full bg-marca/15 font-medium text-marca" : ""} disabled:text-tenue`}
       >

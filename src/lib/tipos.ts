@@ -1,4 +1,4 @@
-export type Fuente = "mercadopago" | "santander" | "macro" | "manual" | "planilla";
+export type Fuente = "mercadopago" | "santander" | "macro" | "manual" | "planilla" | "planilla_propia";
 
 export const NOMBRES_FUENTE: Record<Fuente, string> = {
   mercadopago: "Mercado Pago",
@@ -6,6 +6,7 @@ export const NOMBRES_FUENTE: Record<Fuente, string> = {
   macro: "Macro",
   manual: "Cargado a mano",
   planilla: "Planilla vieja",
+  planilla_propia: "Tu planilla",
 };
 
 /**

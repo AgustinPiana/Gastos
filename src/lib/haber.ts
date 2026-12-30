@@ -70,7 +70,7 @@ async function flujosDesde(rol: Rol, desde: string): Promise<Flujo[]> {
              ELSE medio END AS medio,
         medio_a AS "medioA"
       FROM movimientos
-      WHERE fecha BETWEEN $2::date AND $3::date AND fuente <> 'planilla' AND coalesce(monto_ars, 0) <> 0
+      WHERE fecha BETWEEN $2::date AND $3::date AND fuente NOT IN ('planilla', 'planilla_propia') AND coalesce(monto_ars, 0) <> 0
         AND id NOT LIKE 'cuota:%' -- la compra entera ya es deuda (cuotasDesde): su gasto mensual no la suma otra vez
         AND (CASE WHEN tipo = 'pago_pareja' THEN TRUE WHEN destino = 'compartido' THEN pagado_por = $1 ELSE de = $1 END)
       UNION ALL

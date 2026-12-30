@@ -39,6 +39,7 @@ export const CATEGORIAS = {
   "Salidas": "gustos",
   "Kiosco": "gustos",
   "Deporte": "gustos",
+  "Personal": "gustos",
   "Ropa": "gustos",
   "Regalos": "gustos",
   "Viajes": "gustos",
@@ -57,7 +58,7 @@ export const LISTA_CATEGORIAS = (Object.keys(CATEGORIAS) as Categoria[]).sort((a
 });
 
 /** Categorías que solo usa la pareja: al titular no le aparecen (salvo que un gasto ya la tenga). */
-const SOLO_PAREJA = new Set<string>(["Oficina - almuerzos", "Oficina - gastos"]);
+const SOLO_PAREJA = new Set<string>(["Oficina - almuerzos", "Oficina - gastos", "Personal"]);
 
 /** Lo que se ofrece en los desplegables según quién mira. Lo compartido usa la lista del titular. */
 export function categoriasPara(rol: "yo" | "pareja", actual?: string | null): Categoria[] {
